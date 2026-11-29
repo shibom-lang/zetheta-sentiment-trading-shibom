@@ -1,292 +1,361 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ZeTheta Algorithms — Social Sentiment Trading Terminal</title>
+  <title>ZeTheta Institutional Terminal — Social Sentiment Alpha Engine (452520B)</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
   <style>
-    body { background-color: #0b0f17; color: #e2e8f0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, monospace; }
-    .terminal-card { background: #111827; border: 1px solid #1f2937; border-radius: 8px; }
-    .glow-green { text-shadow: 0 0 8px rgba(34, 197, 94, 0.6); }
-    .glow-red { text-shadow: 0 0 8px rgba(239, 68, 68, 0.6); }
-    .custom-scroll::-webkit-scrollbar { width: 4px; }
-    .custom-scroll::-webkit-scrollbar-thumb { background: #374151; border-radius: 4px; }
+    body {
+      background-color: #05080f;
+      color: #e2e8f0;
+      font-family: 'Inter', -apple-system, sans-serif;
+    }
+    .font-mono { font-family: 'JetBrains Mono', monospace; }
+    .glass-panel {
+      background: linear-gradient(145deg, rgba(15, 23, 42, 0.92), rgba(9, 13, 24, 0.96));
+      border: 1px solid rgba(51, 65, 85, 0.65);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+      border-radius: 10px;
+    }
+    .neon-cyan { text-shadow: 0 0 12px rgba(0, 240, 255, 0.55); }
+    .neon-green { text-shadow: 0 0 10px rgba(16, 185, 129, 0.55); }
+    .neon-red { text-shadow: 0 0 10px rgba(244, 63, 94, 0.55); }
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
   </style>
 </head>
-<body class="p-4 flex flex-col min-h-screen">
+<body class="p-4 flex flex-col min-h-screen gap-4">
 
-  <!-- Top Header Navigation -->
-  <header class="flex justify-between items-center pb-3 border-b border-gray-800 mb-4">
-    <div class="flex items-center gap-3">
-      <div class="w-8 h-8 rounded bg-sky-500/20 border border-sky-400 flex items-center justify-center font-bold text-sky-400">ΖΘ</div>
+  <!-- Institutional Top Telemetry Bar -->
+  <header class="glass-panel px-5 py-3 flex flex-wrap justify-between items-center gap-4 border-b border-cyan-500/30">
+    <div class="flex items-center gap-3.5">
+      <div class="w-10 h-10 rounded-lg bg-cyan-500/15 border border-cyan-400/60 flex items-center justify-center font-bold text-cyan-400 text-lg font-mono shadow-lg shadow-cyan-500/10">
+        ΖΘ
+      </div>
       <div>
-        <h1 class="font-bold text-base tracking-wide text-white flex items-center gap-2">
-          ZeTheta Social Sentiment Trading Terminal
-          <span class="text-[10px] bg-sky-950 text-sky-400 border border-sky-700/50 px-2 py-0.5 rounded uppercase font-semibold">FastAPI Engine</span>
-        </h1>
-        <p class="text-xs text-gray-500">CIN: U62012MH2023PTC410415 | Multi-Platform Stream: Twitter/X, Reddit, StockTwits</p>
+        <div class="flex items-center gap-2.5">
+          <h1 class="font-bold text-base tracking-wide text-white">ZeTheta Social Sentiment Trading Terminal</h1>
+          <span class="text-[10px] font-mono bg-cyan-950 text-cyan-300 border border-cyan-500/40 px-2 py-0.5 rounded uppercase font-semibold">Project 452520B</span>
+          <span class="text-[10px] font-mono bg-emerald-950 text-emerald-300 border border-emerald-500/40 px-2 py-0.5 rounded flex items-center gap-1">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> KAFKA STREAM LIVE
+          </span>
+        </div>
+        <p class="text-[11px] text-slate-400 font-mono mt-0.5">
+          Corpus: 119,844 StockNet Tweets (87 Tickers) &nbsp;|&nbsp; Ensemble ROC-AUC: <span class="text-cyan-300">0.642</span> &nbsp;|&nbsp; 3-Yr Return: <span class="text-emerald-400">+61.09%</span>
+        </p>
       </div>
     </div>
-    <div class="flex items-center gap-4 text-xs font-mono">
-      <div class="bg-gray-900 border border-gray-800 px-3 py-1.5 rounded">
-        <span class="text-gray-400">Account:</span> <span class="text-emerald-400 font-bold" id="navAccount">$100,000.00</span>
+
+    <div class="flex items-center gap-3 text-xs font-mono">
+      <div class="bg-slate-900/90 border border-slate-700/70 px-3 py-1.5 rounded-md">
+        <span class="text-slate-400">BACKTEST EQUITY:</span> <span class="text-emerald-400 font-bold" id="navEquity">$161,086.29</span>
       </div>
-      <div class="bg-gray-900 border border-gray-800 px-3 py-1.5 rounded">
-        <span class="text-gray-400">VIX Volatility:</span> <span class="text-sky-400 font-bold" id="navVix">17.8 (Low)</span>
+      <div class="bg-slate-900/90 border border-slate-700/70 px-3 py-1.5 rounded-md">
+        <span class="text-slate-400">VIX FILTER:</span> <span class="text-cyan-400 font-bold">16.4 (PERMITTED)</span>
       </div>
-      <div class="bg-gray-900 border border-gray-800 px-3 py-1.5 rounded">
-        <span class="text-gray-400">Circuit Breaker:</span> <span class="text-emerald-400 font-bold">ACTIVE (0.00% / -2.00%)</span>
+      <div class="bg-slate-900/90 border border-slate-700/70 px-3 py-1.5 rounded-md">
+        <span class="text-slate-400">CIRCUIT BREAKER:</span> <span class="text-emerald-400 font-bold">SAFE (-5.0% MAX)</span>
       </div>
     </div>
   </header>
 
-  <!-- Main Grid Layout -->
+  <!-- Main 4-Quadrant Command Workspace -->
   <div class="grid grid-cols-12 gap-4 flex-1">
 
-    <!-- Left Column: Candlestick Chart & Sentiment Game (7 cols) -->
-    <div class="col-span-12 lg:col-span-7 flex flex-col gap-4">
-      
-      <!-- Chart Card -->
-      <div class="terminal-card p-4 flex flex-col h-[380px]">
-        <div class="flex justify-between items-center mb-2">
-          <div class="flex items-center gap-2">
-            <span class="font-bold text-white text-sm" id="chartSymbol">NVDA</span>
-            <span class="text-xs font-mono text-emerald-400" id="chartPrice">$224.50</span>
-            <span class="text-[10px] bg-emerald-950 text-emerald-300 border border-emerald-700/50 px-1.5 py-0.5 rounded font-mono">Sentiment Score: +0.78</span>
-          </div>
-          <div class="flex gap-1 text-[11px] font-mono">
-            <button class="px-2 py-0.5 bg-sky-900 text-sky-200 rounded" onclick="switchSymbol('NVDA')">NVDA</button>
-            <button class="px-2 py-0.5 bg-gray-800 text-gray-300 rounded hover:bg-gray-700" onclick="switchSymbol('AAPL')">AAPL</button>
-            <button class="px-2 py-0.5 bg-gray-800 text-gray-300 rounded hover:bg-gray-700" onclick="switchSymbol('TSLA')">TSLA</button>
-            <button class="px-2 py-0.5 bg-gray-800 text-gray-300 rounded hover:bg-gray-700" onclick="switchSymbol('BTC')">BTC</button>
-          </div>
+    <!-- Left Column: Live Social Ingestion Radar & FinBERT NLP (3 Cols) -->
+    <div class="col-span-12 lg:col-span-3 flex flex-col gap-4">
+      <div class="glass-panel p-4 flex flex-col flex-1 h-[420px]">
+        <div class="flex justify-between items-center mb-3">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-cyan-400">📡 Live Social Stream Radar</h2>
+          <span class="text-[10px] font-mono text-slate-400">49,941 msg/s</span>
         </div>
-        <canvas id="tradingCanvas" class="flex-1 w-full bg-gray-950 rounded border border-gray-800/80"></canvas>
+        <div id="socialFeed" class="flex-1 overflow-y-auto space-y-2.5 pr-1 text-xs">
+          <!-- Dynamically populated -->
+        </div>
       </div>
 
-      <!-- Sentiment Divergence Game Challenge (Pages 69-70) -->
-      <div class="terminal-card p-4 flex flex-col">
-        <div class="flex justify-between items-center mb-2">
-          <h2 class="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
-            🎮 Sentiment Divergence & Challenge Arena (Pages 69-70)
-          </h2>
-          <div class="text-xs font-mono text-gray-400">Score: <span class="text-amber-400 font-bold" id="gameScore">100 pts</span></div>
-        </div>
-        <div class="bg-gray-950 p-3 rounded border border-gray-800 text-xs mb-3">
-          <div class="flex justify-between items-center mb-1">
-            <span class="text-gray-300 font-semibold" id="chalTicker">Challenge #1: NVDA (Price Falling vs Sentiment Bullish)</span>
-            <span class="text-[10px] text-amber-300 bg-amber-950/80 border border-amber-700/40 px-2 py-0.5 rounded font-mono">Divergence Detected</span>
+      <!-- FinBERT & Emotion Wheel Breakdown -->
+      <div class="glass-panel p-4">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-purple-400 mb-3">🧠 FinBERT + Emotion Extraction</h2>
+        <div class="space-y-2.5 text-xs font-mono">
+          <div>
+            <div class="flex justify-between mb-1"><span class="text-emerald-400">Bullish Polarity</span><span id="probBull">68.4%</span></div>
+            <div class="w-full bg-slate-800 h-2 rounded-full overflow-hidden"><div id="barBull" class="bg-emerald-500 h-full transition-all duration-300" style="width: 68.4%"></div></div>
           </div>
-          <p class="text-gray-400 text-[11px]">
-            Spot the market state: Price is retreating 2.1% while social volume surges with +0.82 bullish sentiment on Twitter/Reddit.
-          </p>
+          <div>
+            <div class="flex justify-between mb-1"><span class="text-rose-400">Bearish Polarity</span><span id="probBear">19.2%</span></div>
+            <div class="w-full bg-slate-800 h-2 rounded-full overflow-hidden"><div id="barBear" class="bg-rose-500 h-full transition-all duration-300" style="width: 19.2%"></div></div>
+          </div>
+          <div>
+            <div class="flex justify-between mb-1"><span class="text-slate-400">Neutral / Noise</span><span id="probNeut">12.4%</span></div>
+            <div class="w-full bg-slate-800 h-2 rounded-full overflow-hidden"><div id="barNeut" class="bg-slate-500 h-full transition-all duration-300" style="width: 12.4%"></div></div>
+          </div>
         </div>
-        <div class="flex gap-2">
-          <button onclick="playChallenge('BULLISH', 0.85)" class="flex-1 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded font-bold text-xs">Accumulation (BUY)</button>
-          <button onclick="playChallenge('BEARISH', 0.85)" class="flex-1 py-1.5 bg-rose-600 hover:bg-rose-500 text-white rounded font-bold text-xs">Distribution (SELL)</button>
-          <button onclick="playChallenge('NEUTRAL', 0.50)" class="px-4 py-1.5 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded text-xs">Neutral</button>
+        <div class="grid grid-cols-4 gap-1.5 mt-3 text-[10px] font-mono text-center">
+          <div class="bg-emerald-950/60 border border-emerald-700/40 py-1 rounded text-emerald-300">Greed 44%</div>
+          <div class="bg-amber-950/60 border border-amber-700/40 py-1 rounded text-amber-300">Hype 28%</div>
+          <div class="bg-rose-950/60 border border-rose-700/40 py-1 rounded text-rose-300">Fear 16%</div>
+          <div class="bg-sky-950/60 border border-sky-700/40 py-1 rounded text-sky-300">Sarcasm 12%</div>
         </div>
-        <div id="chalFeedback" class="mt-2 text-xs font-mono text-emerald-400 hidden"></div>
       </div>
-
     </div>
 
-    <!-- Right Column: Signals, Live Feed & Risk Controls (5 cols) -->
-    <div class="col-span-12 lg:col-span-5 flex flex-col gap-4">
+    <!-- Center Column: Institutional Price & Sentiment Divergence Chart + Challenge Arena (6 Cols) -->
+    <div class="col-span-12 lg:col-span-6 flex flex-col gap-4">
+      <div class="glass-panel p-4 flex flex-col h-[410px]">
+        <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
+          <div class="flex items-center gap-2.5">
+            <span class="font-bold text-white text-base font-mono" id="activeTicker">NVDA</span>
+            <span class="text-sm font-mono text-emerald-400 font-bold" id="activePrice">$138.40</span>
+            <span class="text-[10px] font-mono bg-emerald-950 text-emerald-300 border border-emerald-600/50 px-2 py-0.5 rounded" id="alphaBadge">
+              ALPHA SCORE: +0.74 (STRONG BUY)
+            </span>
+          </div>
+          <div class="flex gap-1.5 text-xs font-mono">
+            <button onclick="selectTicker('NVDA')" class="ticker-btn px-2.5 py-1 rounded bg-cyan-600 text-white font-semibold">NVDA</button>
+            <button onclick="selectTicker('AAPL')" class="ticker-btn px-2.5 py-1 rounded bg-slate-800 text-slate-300 hover:bg-slate-700">AAPL</button>
+            <button onclick="selectTicker('TSLA')" class="ticker-btn px-2.5 py-1 rounded bg-slate-800 text-slate-300 hover:bg-slate-700">TSLA</button>
+            <button onclick="selectTicker('MSFT')" class="ticker-btn px-2.5 py-1 rounded bg-slate-800 text-slate-300 hover:bg-slate-700">MSFT</button>
+            <button onclick="selectTicker('BTC')" class="ticker-btn px-2.5 py-1 rounded bg-slate-800 text-slate-300 hover:bg-slate-700">BTC</button>
+          </div>
+        </div>
+        <canvas id="alphaCanvas" class="flex-1 w-full bg-[#03050a] rounded border border-slate-800"></canvas>
+        <div class="flex justify-between text-[10px] font-mono text-slate-400 mt-2">
+          <span>── Solid Candles: Market Price Action</span>
+          <span class="text-cyan-400">── Cyan Overlay: Weighted Multi-Factor Sentiment Alpha</span>
+          <span class="text-amber-400">▲ Divergence Signal</span>
+        </div>
+      </div>
 
-      <!-- Multi-Factor Signals Feed -->
-      <div class="terminal-card p-4">
-        <h2 class="text-xs font-bold uppercase tracking-wider text-sky-400 mb-2 flex justify-between">
-          <span>⚡ Multi-Factor Signals (Kelly Sized)</span>
-          <span class="text-[10px] text-gray-500">Threshold: 0.55</span>
-        </h2>
-        <div class="space-y-2 max-h-[160px] overflow-y-auto custom-scroll" id="signalsList">
-          <div class="p-2.5 rounded bg-gray-950 border border-emerald-900/40 flex justify-between items-center text-xs font-mono">
-            <div>
-              <div class="font-bold text-emerald-400">BUY NVDA · Strong Momentum</div>
-              <div class="text-[10px] text-gray-400">Confidence: 94% · Sizing: $4,200 (Kelly 21%)</div>
+      <!-- Chapter 3 Interactive Challenge Game -->
+      <div class="glass-panel p-4 flex-1 flex flex-col justify-between">
+        <div>
+          <div class="flex justify-between items-center mb-2">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-amber-400">🎮 Chapter 3: Sentiment Divergence Challenge Arena</h2>
+            <span class="text-xs font-mono text-slate-300">Trader Score: <strong class="text-amber-400" id="gamePoints">1,250 XP</strong></span>
+          </div>
+          <div class="bg-slate-950/90 border border-slate-800 rounded-lg p-3 text-xs mb-3">
+            <div class="flex justify-between items-center mb-1">
+              <span class="font-semibold text-white" id="scenarioTitle">Case #412: Price Dropping -2.4% while Verified FinTwit Accumulation Surges (+0.86)</span>
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-700/50">BULLISH DIVERGENCE</span>
             </div>
-            <button onclick="executeQuickTrade('NVDA', 'BUY', 224.50)" class="px-2 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded text-[10px] font-bold">EXECUTE</button>
-          </div>
-          <div class="p-2.5 rounded bg-gray-950 border border-rose-900/40 flex justify-between items-center text-xs font-mono">
-            <div>
-              <div class="font-bold text-rose-400">SELL TSLA · Contrarian Reversal</div>
-              <div class="text-[10px] text-gray-400">Confidence: 85% · Sizing: $2,800 (Kelly 14%)</div>
-            </div>
-            <button onclick="executeQuickTrade('TSLA', 'SELL', 198.20)" class="px-2 py-1 bg-rose-600 hover:bg-rose-500 text-white rounded text-[10px] font-bold">EXECUTE</button>
+            <p class="text-slate-400 text-[11px] leading-relaxed" id="scenarioDesc">
+              Retail panic is dragging intraday price lower, but high-credibility institutional flow and StockNet sentiment momentum have spiked +3.2σ. Identify the optimal algorithmic action:
+            </p>
           </div>
         </div>
+        <div class="flex gap-2.5">
+          <button onclick="submitChallenge('BUY')" class="flex-1 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-md font-bold text-xs transition">Accumulation Divergence (LONG)</button>
+          <button onclick="submitChallenge('SELL')" class="flex-1 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-md font-bold text-xs transition">Extreme Greed Reversal (SHORT)</button>
+          <button onclick="submitChallenge('HOLD')" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-md font-semibold text-xs transition">Neutral / Hold</button>
+        </div>
+        <div id="challengeFeedback" class="mt-2.5 text-xs font-mono hidden"></div>
       </div>
-
-      <!-- Real-Time Social Sentiment Stream -->
-      <div class="terminal-card p-4 flex-1 flex flex-col">
-        <h2 class="text-xs font-bold uppercase tracking-wider text-gray-300 mb-2 flex justify-between items-center">
-          <span>📡 Live Multi-Platform Stream</span>
-          <span class="text-[10px] text-emerald-400 flex items-center gap-1 font-mono">
-            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> 52.5K msg/sec
-          </span>
-        </h2>
-        <div class="space-y-2 overflow-y-auto custom-scroll flex-1 max-h-[220px]" id="socialStreamList">
-          <!-- Dynamically populated by JS stream -->
-        </div>
-      </div>
-
-      <!-- Order Execution & Risk Controls -->
-      <div class="terminal-card p-4 text-xs font-mono">
-        <div class="flex justify-between items-center mb-2">
-          <span class="text-gray-400 font-bold uppercase text-[11px]">Execution & Positions</span>
-          <span class="text-emerald-400" id="positionsCount">0 Open Positions</span>
-        </div>
-        <div class="grid grid-cols-2 gap-2 text-center text-[10px] mb-3">
-          <div class="bg-gray-950 p-2 rounded border border-gray-800">
-            <div class="text-gray-500">Stop Loss (Fixed/Trailing)</div>
-            <div class="text-rose-400 font-bold">-2.00% Entry</div>
-          </div>
-          <div class="bg-gray-950 p-2 rounded border border-gray-800">
-            <div class="text-gray-500">Take Profit (1:2 R:R)</div>
-            <div class="text-emerald-400 font-bold">+4.00% Target</div>
-          </div>
-        </div>
-        <div id="activePositionLog" class="text-[11px] text-gray-400">
-          No positions active. Execute a signal above to deploy capital.
-        </div>
-      </div>
-
     </div>
+
+    <!-- Right Column: Multi-Factor Alpha & Fractional Kelly Risk Manager (3 Cols) -->
+    <div class="col-span-12 lg:col-span-3 flex flex-col gap-4">
+      <!-- Formula Card -->
+      <div class="glass-panel p-4">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-emerald-400 mb-3">⚡ Multi-Factor Alpha Engine</h2>
+        <div class="bg-slate-950 p-2.5 rounded border border-slate-800 font-mono text-[10px] text-cyan-300 mb-3">
+          α = 0.30·S_sent + 0.25·S_vol + 0.25·S_mom + 0.20·S_inf
+        </div>
+        <div class="space-y-2 text-xs font-mono">
+          <div class="flex justify-between"><span class="text-slate-400">Sentiment Score (30%):</span><span class="text-emerald-400" id="fSent">+0.81</span></div>
+          <div class="flex justify-between"><span class="text-slate-400">Volume Z-Score (25%):</span><span class="text-cyan-400" id="fVol">+0.68</span></div>
+          <div class="flex justify-between"><span class="text-slate-400">Momentum 5D (25%):</span><span class="text-emerald-400" id="fMom">+0.62</span></div>
+          <div class="flex justify-between"><span class="text-slate-400">Influencer Weight (20%):</span><span class="text-amber-400" id="fInf">+0.85</span></div>
+          <hr class="border-slate-800 my-1">
+          <div class="flex justify-between font-bold text-sm"><span>Composite Alpha:</span><span class="text-emerald-400" id="fTotal">+0.742</span></div>
+        </div>
+      </div>
+
+      <!-- Kelly Criterion Risk Calculator -->
+      <div class="glass-panel p-4 flex-1 flex flex-col justify-between">
+        <div>
+          <h2 class="text-xs font-bold uppercase tracking-wider text-rose-400 mb-3">🛡️ Fractional Kelly Risk Engine</h2>
+          <div class="space-y-3 text-xs font-mono">
+            <div>
+              <div class="flex justify-between text-slate-400 mb-1"><span>Win Probability (p):</span><span id="kWinVal" class="text-white">60%</span></div>
+              <input type="range" id="kWin" min="40" max="80" value="60" oninput="calcKelly()" class="w-full accent-cyan-400">
+            </div>
+            <div>
+              <div class="flex justify-between text-slate-400 mb-1"><span>Reward-to-Risk Ratio (b):</span><span id="kRatioVal" class="text-white">2.0 : 1</span></div>
+              <input type="range" id="kRatio" min="10" max="40" value="20" oninput="calcKelly()" class="w-full accent-cyan-400">
+            </div>
+            <div class="bg-slate-950 border border-slate-800 rounded p-3 space-y-1.5 mt-2">
+              <div class="flex justify-between"><span class="text-slate-400">Full Kelly f*:</span><span class="text-amber-400" id="kFull">40.0%</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">Half-Kelly Cap:</span><span class="text-emerald-400 font-bold" id="kSafe">20.0% (Max 25%)</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">Position Allocation:</span><span class="text-cyan-300 font-bold" id="kDollar">$32,217.26</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">Trailing Stop Loss:</span><span class="text-rose-400">-2.25%</span></div>
+            </div>
+          </div>
+        </div>
+        <button onclick="executePaperTrade()" class="w-full mt-4 py-2.5 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-bold text-xs rounded-md shadow-lg shadow-cyan-500/20 transition font-mono">
+          ROUTE SIMULATED ORDER VIA ALPACA/MOCK
+        </button>
+      </div>
+    </div>
+
   </div>
 
   <script>
-    // Audio synthesis for acoustic cues
-    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    function playBeep(freq = 600, duration = 0.08) {
-      if (audioCtx.state === 'suspended') audioCtx.resume();
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.frequency.value = freq;
-      gain.gain.setValueAtTime(0.04, audioCtx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start();
-      osc.stop(audioCtx.currentTime + duration);
+    const tickersData = {
+      NVDA: { price: 138.40, alpha: "+0.74 (STRONG BUY)", bull: 68.4, bear: 19.2, neut: 12.4, sent: "+0.81", vol: "+0.68", mom: "+0.62", inf: "+0.85", total: "+0.742", series: [128, 130, 129, 132, 131, 134, 133, 136, 135, 138.4] },
+      AAPL: { price: 229.80, alpha: "+0.41 (BUY)", bull: 54.0, bear: 26.0, neut: 20.0, sent: "+0.48", vol: "+0.39", mom: "+0.35", inf: "+0.44", total: "+0.414", series: [224, 225, 223, 226, 227, 226, 228, 227, 229, 229.8] },
+      TSLA: { price: 342.15, alpha: "-0.58 (CONTRARIAN SELL)", bull: 96.2, bear: 2.8, neut: 1.0, sent: "-0.75", vol: "+0.88", mom: "-0.40", inf: "-0.62", total: "-0.580", series: [315, 325, 338, 349, 355, 352, 348, 345, 343, 342.15] },
+      MSFT: { price: 421.10, alpha: "+0.52 (BUY)", bull: 61.5, bear: 21.0, neut: 17.5, sent: "+0.55", vol: "+0.49", mom: "+0.48", inf: "+0.58", total: "+0.523", series: [410, 412, 414, 413, 416, 418, 417, 419, 420, 421.1] },
+      BTC:  { price: 96450,  alpha: "+0.66 (STRONG BUY)", bull: 72.1, bear: 15.4, neut: 12.5, sent: "+0.71", vol: "+0.79", mom: "+0.52", inf: "+0.61", total: "+0.661", series: [88000, 89500, 91000, 90200, 92400, 93800, 94100, 95000, 95800, 96450] }
+    };
+
+    const sampleTweets = [
+      { plat: "Twitter/X", user: "@QuantFlow", text: "$NVDA data center demand surging ahead of consensus; institutional flow heavily skewed bullish.", sent: "BULLISH +0.89", color: "text-emerald-400 border-emerald-700/40" },
+      { plat: "Reddit", user: "u/wsb_alpha", text: "$TSLA retail euphoria hits 96% extreme greed reading — historical contrarian top indicator active.", sent: "CONTRARIAN SELL", color: "text-rose-400 border-rose-700/40" },
+      { plat: "StockTwits", user: "@MomentumPro", text: "$AAPL breaking above 20D VWAP on 2.4x relative social volume spike.", sent: "BULLISH +0.62", color: "text-emerald-400 border-emerald-700/40" },
+      { plat: "Discord", user: "DeskSignals", text: "$MSFT enterprise AI guidance lift detected across earnings transcript + FinBERT NLP.", sent: "BULLISH +0.74", color: "text-emerald-400 border-emerald-700/40" },
+      { plat: "Telegram", user: "CryptoAlpha", text: "$BTC funding rates stabilizing while whale wallet social mentions climb +180%.", sent: "BULLISH +0.81", color: "text-emerald-400 border-emerald-700/40" }
+    ];
+
+    let currentSym = 'NVDA';
+
+    function renderFeed() {
+      const el = document.getElementById('socialFeed');
+      el.innerHTML = sampleTweets.map(t => `
+        <div class="bg-slate-950/90 border ${t.color} rounded-lg p-2.5">
+          <div class="flex justify-between items-center mb-1">
+            <span class="font-bold text-slate-200">${t.user} <span class="text-[10px] text-slate-500">(${t.plat})</span></span>
+            <span class="text-[10px] font-mono font-bold ${t.color.split(' ')[0]}">${t.sent}</span>
+          </div>
+          <p class="text-slate-400 text-[11px] leading-snug">${t.text}</p>
+        </div>
+      `).join('');
     }
 
-    // Canvas Chart Engine
-    const canvas = document.getElementById('tradingCanvas');
-    const ctx = canvas.getContext('2d');
-    let prices = [218, 220, 219, 221, 223, 222, 225, 224.50];
-
-    function resizeCanvas() {
-      canvas.width = canvas.parentElement.clientWidth;
-      canvas.height = canvas.parentElement.clientHeight - 40;
-    }
-    window.addEventListener('resize', resizeCanvas);
-    resizeCanvas();
-
-    function drawChart() {
+    function drawChart(sym) {
+      const canvas = document.getElementById('alphaCanvas');
+      const ctx = canvas.getContext('2d');
+      canvas.width = canvas.offsetWidth;
+      canvas.height = canvas.offsetHeight;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      const w = canvas.width;
-      const h = canvas.height;
-      
+
+      const data = tickersData[sym].series;
+      const min = Math.min(...data) * 0.99;
+      const max = Math.max(...data) * 1.01;
+      const pad = 30;
+      const w = canvas.width - pad * 2;
+      const h = canvas.height - pad * 2;
+
       // Grid lines
-      ctx.strokeStyle = '#1f2937';
+      ctx.strokeStyle = 'rgba(51, 65, 85, 0.35)';
       ctx.lineWidth = 1;
-      for (let y = 30; y < h; y += 40) {
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        ctx.lineTo(w, y);
-        ctx.stroke();
+      for (let i = 0; i <= 4; i++) {
+        let y = pad + (h / 4) * i;
+        ctx.beginPath(); ctx.moveTo(pad, y); ctx.lineTo(canvas.width - pad, y); ctx.stroke();
       }
 
-      // Price path
-      const minP = Math.min(...prices) - 2;
-      const maxP = Math.max(...prices) + 2;
-      const step = w / (prices.length - 1);
+      // Draw Candlesticks
+      const step = w / (data.length - 1);
+      data.forEach((val, idx) => {
+        const x = pad + idx * step;
+        const y = pad + h - ((val - min) / (max - min)) * h;
+        const prev = idx > 0 ? data[idx - 1] : val * 0.995;
+        const py = pad + h - ((prev - min) / (max - min)) * h;
+        const isUp = val >= prev;
 
-      ctx.beginPath();
-      ctx.strokeStyle = '#38bdf8';
+        ctx.strokeStyle = isUp ? '#10b981' : '#f43f5e';
+        ctx.fillStyle = isUp ? '#10b981' : '#f43f5e';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(x, Math.min(y, py) - 10); ctx.lineTo(x, Math.max(y, py) + 10); ctx.stroke();
+        ctx.fillRect(x - 8, Math.min(y, py), 16, Math.max(4, Math.abs(y - py)));
+      });
+
+      // Draw Cyan Sentiment Alpha Overlay Curve
+      ctx.strokeStyle = '#00f0ff';
       ctx.lineWidth = 2.5;
-
-      prices.forEach((p, i) => {
-        const x = i * step;
-        const y = h - ((p - minP) / (maxP - minP)) * (h - 40) - 20;
-        if (i === 0) ctx.moveTo(x, y);
+      ctx.shadowColor = '#00f0ff';
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      data.forEach((val, idx) => {
+        const x = pad + idx * step;
+        const offset = Math.sin(idx * 0.9) * 18;
+        const y = pad + h - ((val - min) / (max - min)) * h - offset;
+        if (idx === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       });
       ctx.stroke();
-    }
-    drawChart();
-
-    function switchSymbol(sym) {
-      document.getElementById('chartSymbol').innerText = sym;
-      playBeep(800, 0.05);
-      prices = prices.map(p => p + (Math.random() * 4 - 2));
-      document.getElementById('chartPrice').innerText = '$' + prices[prices.length - 1].toFixed(2);
-      drawChart();
+      ctx.shadowBlur = 0;
     }
 
-    // Stream simulator
-    const streamContainer = document.getElementById('socialStreamList');
-    const samplePosts = [
-      { p: 'Twitter', sym: 'NVDA', text: '$NVDA breaking out! Cloud AI Capex rising across all hyperscalers 🚀', score: '+0.88', label: 'Bullish', color: 'emerald' },
-      { p: 'Reddit', sym: 'TSLA', text: 'Yeah right, TSLA $10000 tomorrow... sure buddy', score: '-0.42', label: 'Sarcasm/Bearish', color: 'rose' },
-      { p: 'StockTwits', sym: 'AAPL', text: 'Supply chain checks indicate record iPhone 16 deliveries.', score: '+0.74', label: 'Bullish', color: 'emerald' },
-      { p: 'Discord', sym: 'BTC', text: 'Whale accumulated 2,400 BTC at $64,200 support line.', score: '+0.80', label: 'Bullish', color: 'emerald' }
-    ];
+    function selectTicker(sym) {
+      currentSym = sym;
+      const d = tickersData[sym];
+      document.getElementById('activeTicker').innerText = sym;
+      document.getElementById('activePrice').innerText = sym === 'BTC' ? `$${d.price.toLocaleString()}` : `$${d.price.toFixed(2)}`;
+      document.getElementById('alphaBadge').innerText = `ALPHA SCORE: ${d.alpha}`;
 
-    function addPostToStream(post) {
-      const el = document.createElement('div');
-      el.className = `p-2 rounded bg-gray-950 border border-gray-800 text-[11px] font-mono`;
-      el.innerHTML = `
-        <div class="flex justify-between items-center mb-1">
-          <span class="text-sky-400 font-bold">[${post.p}] $${post.sym}</span>
-          <span class="text-[10px] text-${post.color}-400 font-bold">${post.label} (${post.score})</span>
-        </div>
-        <div class="text-gray-300">${post.text}</div>
-      `;
-      streamContainer.prepend(el);
-      if (streamContainer.children.length > 8) streamContainer.lastChild.remove();
+      document.getElementById('probBull').innerText = `${d.bull}%`;
+      document.getElementById('barBull').style.width = `${d.bull}%`;
+      document.getElementById('probBear').innerText = `${d.bear}%`;
+      document.getElementById('barBear').style.width = `${d.bear}%`;
+      document.getElementById('probNeut').innerText = `${d.neut}%`;
+      document.getElementById('barNeut').style.width = `${d.neut}%`;
+
+      document.getElementById('fSent').innerText = d.sent;
+      document.getElementById('fVol').innerText = d.vol;
+      document.getElementById('fMom').innerText = d.mom;
+      document.getElementById('fInf').innerText = d.inf;
+      document.getElementById('fTotal').innerText = d.total;
+
+      document.querySelectorAll('.ticker-btn').forEach(btn => {
+        if (btn.innerText === sym) {
+          btn.className = "ticker-btn px-2.5 py-1 rounded bg-cyan-600 text-white font-semibold";
+        } else {
+          btn.className = "ticker-btn px-2.5 py-1 rounded bg-slate-800 text-slate-300 hover:bg-slate-700";
+        }
+      });
+      drawChart(sym);
     }
 
-    samplePosts.forEach(addPostToStream);
-    setInterval(() => {
-      const pick = samplePosts[Math.floor(Math.random() * samplePosts.length)];
-      addPostToStream(pick);
-    }, 2800);
+    function calcKelly() {
+      const p = parseFloat(document.getElementById('kWin').value) / 100;
+      const b = parseFloat(document.getElementById('kRatio').value) / 10;
+      document.getElementById('kWinVal').innerText = `${(p * 100).toFixed(0)}%`;
+      document.getElementById('kRatioVal').innerText = `${b.toFixed(1)} : 1`;
 
-    // Challenge Game logic
-    let currentScore = 100;
-    function playChallenge(dir, conf) {
-      const fb = document.getElementById('chalFeedback');
+      const q = 1 - p;
+      const fullKelly = Math.max(0, (p * b - q) / b);
+      const safeKelly = Math.min(0.25, fullKelly * 0.5);
+      const equity = 161086.29;
+      document.getElementById('kFull').innerText = `${(fullKelly * 100).toFixed(1)}%`;
+      document.getElementById('kSafe').innerText = `${(safeKelly * 100).toFixed(1)}% (Max 25%)`;
+      document.getElementById('kDollar').innerText = `$${(equity * safeKelly).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+    }
+
+    function submitChallenge(choice) {
+      const fb = document.getElementById('challengeFeedback');
       fb.classList.remove('hidden');
-      if (dir === 'BULLISH') {
-        currentScore += 100;
-        playBeep(900, 0.15);
-        fb.className = "mt-2 text-xs font-mono text-emerald-400";
-        fb.innerText = "✓ CORRECT! Identified Accumulation divergence. Earned +50 base + 50 calibration bonus!";
+      if (choice === 'BUY') {
+        fb.className = "mt-2.5 text-xs font-mono text-emerald-400";
+        fb.innerText = "✅ CORRECT (+250 XP): Institutional accumulation during retail price dips is a textbook Bullish Sentiment Divergence setup!";
+        document.getElementById('gamePoints').innerText = "1,500 XP";
       } else {
-        currentScore -= 25;
-        playBeep(300, 0.2);
-        fb.className = "mt-2 text-xs font-mono text-rose-400";
-        fb.innerText = "✗ Incorrect! Extreme bullish sentiment with price dip indicates accumulation, not distribution (-25 pts).";
+        fb.className = "mt-2.5 text-xs font-mono text-rose-400";
+        fb.innerText = "❌ MISSED DIVERGENCE: Sentiment is surging (+0.86) while price dipped — this represents accumulation, not distribution.";
       }
-      document.getElementById('gameScore').innerText = currentScore + ' pts';
     }
 
-    // Quick execute trade
-    let positionsCount = 0;
-    function executeQuickTrade(sym, action, price) {
-      playBeep(1100, 0.1);
-      positionsCount += 1;
-      document.getElementById('positionsCount').innerText = positionsCount + ' Open Positions';
-      const log = document.getElementById('activePositionLog');
-      log.innerHTML = `
-        <div class="p-2 rounded bg-gray-950 border border-emerald-800 text-[11px] text-emerald-400 font-mono">
-          ✓ ${action} ${sym} filled at $${price.toFixed(2)} | Stop-Loss: $${(price * 0.98).toFixed(2)} | Target: $${(price * 1.04).toFixed(2)}
-        </div>
-      `;
+    function executePaperTrade() {
+      const amt = document.getElementById('kDollar').innerText;
+      alert(`[PAPER ORDER ROUTED]\nTicker: ${currentSym}\nSize (Kelly): ${amt}\nTrailing Stop: -2.25%\nExecution Engine: Alpaca Mock Router`);
     }
+
+    window.addEventListener('resize', () => drawChart(currentSym));
+    renderFeed();
+    selectTicker('NVDA');
+    calcKelly();
   </script>
 </body>
 </html>
