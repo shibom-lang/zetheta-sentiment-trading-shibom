@@ -1,0 +1,39 @@
+{
+  "dashboard": {
+    "title": "ZeTheta Social Sentiment Trading Dashboard",
+    "panels": [
+      {
+        "title": "Posts Processed per Minute",
+        "targets": [
+          {
+            "expr": "rate(sentiment_posts_processed_total[1m])"
+          }
+        ]
+      },
+      {
+        "title": "Current Sentiment Scores",
+        "targets": [
+          {
+            "expr": "sentiment_score_current"
+          }
+        ]
+      },
+      {
+        "title": "Trading Signals",
+        "targets": [
+          {
+            "expr": "rate(trading_signals_generated_total[5m])"
+          }
+        ]
+      },
+      {
+        "title": "Processing Latency P95",
+        "targets": [
+          {
+            "expr": "histogram_quantile(0.95, sentiment_processing_latency_seconds)"
+          }
+        ]
+      }
+    ]
+  }
+}

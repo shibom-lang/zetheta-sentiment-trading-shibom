@@ -1,0 +1,96 @@
+{
+  "info": {
+    "name": "ZeTheta Social Trading Network API",
+    "description": "Private Postman Collection for ZeTheta Algorithms Social Trading Battle System",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Authentication",
+      "item": [
+        {
+          "name": "Login (Generate JWT & Refresh Token)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"master_trader\",\n  \"password\": \"password123\"\n}"
+            },
+            "url": "http://localhost:4000/api/auth/login"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Trading APIs",
+      "item": [
+        {
+          "name": "Get Order Book Depth",
+          "request": {
+            "method": "GET",
+            "url": "http://localhost:4000/api/trading/orderbook"
+          }
+        },
+        {
+          "name": "Submit Trade Order",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"master_trader\",\n  \"symbol\": \"NIFTY50\",\n  \"side\": \"BUY\",\n  \"quantity\": 5,\n  \"price\": 22035\n}"
+            },
+            "url": "http://localhost:4000/api/trading/orders"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Social Features & Copy Trading",
+      "item": [
+        {
+          "name": "Subscribe to Copy Trader",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"followerId\": \"follower_alice\",\n  \"masterId\": \"master_trader\",\n  \"allocationPct\": 0.40\n}"
+            },
+            "url": "http://localhost:4000/api/copy/subscribe"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Competition Management & Battle Arena",
+      "item": [
+        {
+          "name": "Create 1v1 Battle Room",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roomId\": \"room_8491\",\n  \"userId\": \"alice\",\n  \"username\": \"AliceTrader\",\n  \"rating\": 1540\n}"
+            },
+            "url": "http://localhost:4000/api/battle/create"
+          }
+        },
+        {
+          "name": "Join 1v1 Battle Room",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roomId\": \"room_8491\",\n  \"userId\": \"bob\",\n  \"username\": \"BobTrader\",\n  \"rating\": 1585\n}"
+            },
+            "url": "http://localhost:4000/api/battle/join"
+          }
+        }
+      ]
+    }
+  ]
+}
