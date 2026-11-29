@@ -1,0 +1,14 @@
+name: Deploy FastAPI Microservices
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+      - name: Build Docker containers
+        run: |
+          docker compose build
