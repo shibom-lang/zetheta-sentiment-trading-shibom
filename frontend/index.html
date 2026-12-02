@@ -5,318 +5,660 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ZeTheta Institutional Terminal — Social Sentiment Alpha Engine (452520B)</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
+    :root {
+      --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+      --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+      --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+      --bg-canvas: #060911;
+      --bg-surface: #0b101b;
+      --bg-elevated: #111827;
+      --border-hairline: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.14);
+    }
+
+    * { box-sizing: border-box; }
+
     body {
-      background-color: #05080f;
+      background-color: var(--bg-canvas);
+      background-image:
+        radial-gradient(ellipse 80% 50% at 50% -15%, rgba(6, 182, 212, 0.08), transparent),
+        radial-gradient(ellipse 50% 40% at 95% 10%, rgba(16, 185, 129, 0.04), transparent);
       color: #e2e8f0;
-      font-family: 'Inter', -apple-system, sans-serif;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
     }
-    .font-mono { font-family: 'JetBrains Mono', monospace; }
-    .glass-panel {
-      background: linear-gradient(145deg, rgba(15, 23, 42, 0.92), rgba(9, 13, 24, 0.96));
-      border: 1px solid rgba(51, 65, 85, 0.65);
-      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+
+    .font-mono, .tabular {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .card {
+      background: linear-gradient(180deg, rgba(14, 20, 33, 0.94) 0%, rgba(10, 14, 24, 0.98) 100%);
+      border: 1px solid var(--border-hairline);
+      box-shadow: 0 1px 0 0 rgba(255, 255, 255, 0.04) inset, 0 12px 32px -8px rgba(0, 0, 0, 0.6);
+      border-radius: 12px;
+    }
+
+    /* Tactile Buttons — GPU transform & opacity only, never transition: all */
+    .btn-tactile {
+      transition: transform 150ms var(--ease-out), background-color 150ms ease, border-color 150ms ease, color 150ms ease, opacity 150ms ease;
+      cursor: pointer;
+      user-select: none;
+    }
+    .btn-tactile:active {
+      transform: scale(0.97);
+    }
+    @media (hover: hover) and (pointer: fine) {
+      .btn-tactile:hover {
+        filter: brightness(1.1);
+      }
+      .tweet-card:hover {
+        border-color: rgba(255, 255, 255, 0.18);
+        background-color: rgba(17, 24, 39, 0.95);
+      }
+    }
+
+    /* Tweet cards */
+    .tweet-card {
+      transition: border-color 160ms ease, background-color 160ms ease;
+    }
+
+    /* GPU-composited scaleX bars — zero layout thrash */
+    .gpu-bar {
+      transform-origin: left center;
+      transition: transform 240ms var(--ease-out);
+      will-change: transform;
+    }
+
+    /* Blur transition mask for crisp value crossfades */
+    .metric-value {
+      transition: filter 160ms ease, opacity 160ms ease;
+      display: inline-block;
+    }
+    .metric-value.is-updating {
+      filter: blur(2px);
+      opacity: 0.68;
+    }
+
+    /* Origin-aware Ticker Directory Popover (never scale(0)) */
+    .popover-panel {
+      transform-origin: top right;
+      opacity: 0;
+      transform: scale(0.95) translateY(-4px);
+      pointer-events: none;
+      transition: transform 180ms var(--ease-out), opacity 160ms var(--ease-out);
+    }
+    .popover-panel[data-open="true"] {
+      opacity: 1;
+      transform: scale(1) translateY(0);
+      pointer-events: auto;
+    }
+
+    /* Feedback banner smooth entry (no abrupt display toggle) */
+    .feedback-box {
+      opacity: 0;
+      transform: scale(0.97) translateY(4px);
+      transition: transform 200ms var(--ease-out), opacity 180ms var(--ease-out);
+      pointer-events: none;
+      height: 0;
+      overflow: hidden;
+    }
+    .feedback-box[data-visible="true"] {
+      opacity: 1;
+      transform: scale(1) translateY(0);
+      pointer-events: auto;
+      height: auto;
+      margin-top: 10px;
+    }
+
+    /* Canvas interactive tooltip — fast 125ms fade, zero delay once active */
+    .chart-tooltip {
+      position: absolute;
+      pointer-events: none;
+      opacity: 0;
+      transform: scale(0.97);
+      transition: opacity 125ms var(--ease-out), transform 125ms var(--ease-out);
+      z-index: 20;
+    }
+    .chart-tooltip[data-visible="true"] {
+      opacity: 1;
+      transform: scale(1);
+    }
+    .chart-tooltip[data-instant="true"] {
+      transition-duration: 0ms;
+    }
+
+    /* Sonner-inspired interruptible Toast Stack */
+    #toast-viewport {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      width: 340px;
+      pointer-events: none;
+    }
+    .sonner-toast {
+      pointer-events: auto;
+      background: rgba(15, 23, 42, 0.96);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border-strong);
+      box-shadow: 0 16px 40px -10px rgba(0, 0, 0, 0.75);
       border-radius: 10px;
+      padding: 12px 14px;
+      transform: translateY(100%);
+      opacity: 0;
+      transition: transform 380ms var(--ease-drawer), opacity 320ms ease;
     }
-    .neon-cyan { text-shadow: 0 0 12px rgba(0, 240, 255, 0.55); }
-    .neon-green { text-shadow: 0 0 10px rgba(16, 185, 129, 0.55); }
-    .neon-red { text-shadow: 0 0 10px rgba(244, 63, 94, 0.55); }
-    ::-webkit-scrollbar { width: 5px; height: 5px; }
-    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+    .sonner-toast[data-mounted="true"] {
+      transform: translateY(0);
+      opacity: 1;
+    }
+    .sonner-toast[data-removing="true"] {
+      transform: translateY(18px) scale(0.96);
+      opacity: 0;
+      transition: transform 200ms var(--ease-out), opacity 180ms ease;
+    }
+
+    /* Subtle non-blocking entrance stagger on page load */
+    .stagger-in {
+      opacity: 0;
+      transform: translateY(6px);
+      animation: cardEnter 260ms var(--ease-out) forwards;
+    }
+    @keyframes cardEnter {
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Range slider polish */
+    input[type="range"] {
+      -webkit-appearance: none;
+      background: rgba(255, 255, 255, 0.09);
+      height: 5px;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #22d3ee;
+      border: 2px solid #060911;
+      box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.3);
+      cursor: pointer;
+      transition: transform 140ms var(--ease-out);
+    }
+    input[type="range"]::-webkit-slider-thumb:active {
+      transform: scale(1.15);
+    }
+
+    /* Respect reduced motion while retaining opacity & color feedback */
+    @media (prefers-reduced-motion: reduce) {
+      .btn-tactile:active,
+      .popover-panel,
+      .feedback-box,
+      .chart-tooltip,
+      .sonner-toast,
+      .stagger-in {
+        transform: none !important;
+        animation: fadeOnly 180ms ease forwards !important;
+      }
+      @keyframes fadeOnly {
+        from { opacity: 0; }
+        to { opacity: 1; }
+      }
+    }
+
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.14); border-radius: 4px; }
   </style>
 </head>
-<body class="p-4 flex flex-col min-h-screen gap-4">
+<body class="p-4 lg:p-5 flex flex-col min-h-screen gap-4">
 
-  <!-- Institutional Top Telemetry Bar -->
-  <header class="glass-panel px-5 py-3 flex flex-wrap justify-between items-center gap-4 border-b border-cyan-500/30">
+  <!-- Top Telemetry Header -->
+  <header class="card px-5 py-3.5 flex flex-wrap justify-between items-center gap-4 stagger-in" style="animation-delay: 0ms;">
     <div class="flex items-center gap-3.5">
-      <div class="w-10 h-10 rounded-lg bg-cyan-500/15 border border-cyan-400/60 flex items-center justify-center font-bold text-cyan-400 text-lg font-mono shadow-lg shadow-cyan-500/10">
+      <div class="w-10 h-10 rounded-lg bg-cyan-500/10 border border-cyan-400/40 flex items-center justify-center font-bold text-cyan-400 text-base font-mono">
         ΖΘ
       </div>
       <div>
-        <div class="flex items-center gap-2.5">
-          <h1 class="font-bold text-base tracking-wide text-white">ZeTheta Social Sentiment Trading Terminal</h1>
-          <span class="text-[10px] font-mono bg-cyan-950 text-cyan-300 border border-cyan-500/40 px-2 py-0.5 rounded uppercase font-semibold">Project 452520B</span>
-          <span class="text-[10px] font-mono bg-emerald-950 text-emerald-300 border border-emerald-500/40 px-2 py-0.5 rounded flex items-center gap-1">
-            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> KAFKA STREAM LIVE
+        <div class="flex flex-wrap items-center gap-2">
+          <h1 class="font-semibold text-[15px] tracking-tight text-white">ZeTheta Social Sentiment Terminal</h1>
+          <span class="text-[10px] font-mono bg-slate-800/90 text-slate-300 border border-white/10 px-2 py-0.5 rounded font-medium">452520B</span>
+          <span class="text-[10px] font-mono bg-emerald-950/70 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded flex items-center gap-1.5">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> KAFKA 47.7k msg/s
           </span>
         </div>
         <p class="text-[11px] text-slate-400 font-mono mt-0.5">
-          Corpus: 119,844 StockNet Tweets (87 Tickers) &nbsp;|&nbsp; Ensemble ROC-AUC: <span class="text-cyan-300">0.642</span> &nbsp;|&nbsp; 3-Yr Return: <span class="text-emerald-400">+61.09%</span>
+          StockNet Corpus: <span class="text-slate-200">119,844 Tweets (87 Tickers)</span> &nbsp;·&nbsp; Ensemble ROC-AUC: <span class="text-cyan-300">0.642</span> &nbsp;·&nbsp; 3-Yr Return: <span class="text-emerald-400">+61.09%</span>
         </p>
       </div>
     </div>
 
-    <div class="flex items-center gap-3 text-xs font-mono">
-      <div class="bg-slate-900/90 border border-slate-700/70 px-3 py-1.5 rounded-md">
-        <span class="text-slate-400">BACKTEST EQUITY:</span> <span class="text-emerald-400 font-bold" id="navEquity">$161,086.29</span>
+    <div class="flex flex-wrap items-center gap-2.5 text-[11px] font-mono">
+      <div class="bg-slate-900/80 border border-white/10 px-3 py-1.5 rounded-lg flex items-center gap-2">
+        <span class="text-slate-400">EQUITY</span>
+        <span class="text-emerald-400 font-semibold tabular" id="navEquity">$161,086.29</span>
       </div>
-      <div class="bg-slate-900/90 border border-slate-700/70 px-3 py-1.5 rounded-md">
-        <span class="text-slate-400">VIX FILTER:</span> <span class="text-cyan-400 font-bold">16.4 (PERMITTED)</span>
+      <div class="bg-slate-900/80 border border-white/10 px-3 py-1.5 rounded-lg flex items-center gap-2">
+        <span class="text-slate-400">VIX</span>
+        <span class="text-cyan-300 font-semibold tabular">16.4 OK</span>
       </div>
-      <div class="bg-slate-900/90 border border-slate-700/70 px-3 py-1.5 rounded-md">
-        <span class="text-slate-400">CIRCUIT BREAKER:</span> <span class="text-emerald-400 font-bold">SAFE (-5.0% MAX)</span>
+      <div class="bg-slate-900/80 border border-white/10 px-3 py-1.5 rounded-lg flex items-center gap-2">
+        <span class="text-slate-400">BREAKER</span>
+        <span class="text-emerald-400 font-semibold tabular">-5.0% ARMED</span>
       </div>
     </div>
   </header>
 
-  <!-- Main 4-Quadrant Command Workspace -->
+  <!-- Main 4-Quadrant Workspace -->
   <div class="grid grid-cols-12 gap-4 flex-1">
 
-    <!-- Left Column: Live Social Ingestion Radar & FinBERT NLP (3 Cols) -->
-    <div class="col-span-12 lg:col-span-3 flex flex-col gap-4">
-      <div class="glass-panel p-4 flex flex-col flex-1 h-[420px]">
+    <!-- Left Column: StockNet Feed & FinBERT Gauges -->
+    <div class="col-span-12 lg:col-span-3 flex flex-col gap-4 stagger-in" style="animation-delay: 45ms;">
+      <div class="card p-4 flex flex-col flex-1 min-h-[380px]">
         <div class="flex justify-between items-center mb-3">
-          <h2 class="text-xs font-bold uppercase tracking-wider text-cyan-400">📡 Live Social Stream Radar</h2>
-          <span class="text-[10px] font-mono text-slate-400">49,941 msg/s</span>
+          <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+            <span class="w-1.5 h-1.5 rounded-full bg-cyan-400"></span> Social Signal Feed
+          </h2>
+          <span class="text-[10px] font-mono text-slate-400 tabular" id="tickerTweetCount">Loading...</span>
         </div>
-        <div id="socialFeed" class="flex-1 overflow-y-auto space-y-2.5 pr-1 text-xs">
-          <!-- Dynamically populated -->
-        </div>
+        <div id="socialFeed" class="flex-1 overflow-y-auto space-y-2.5 pr-1 text-xs"></div>
       </div>
 
-      <!-- FinBERT & Emotion Wheel Breakdown -->
-      <div class="glass-panel p-4">
-        <h2 class="text-xs font-bold uppercase tracking-wider text-purple-400 mb-3">🧠 FinBERT + Emotion Extraction</h2>
-        <div class="space-y-2.5 text-xs font-mono">
+      <!-- FinBERT Polarity & Emotion Bars (GPU scaleX) -->
+      <div class="card p-4">
+        <div class="flex justify-between items-center mb-3">
+          <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-300">FinBERT + Emotion Breakdown</h2>
+          <span class="text-[10px] font-mono text-purple-300" id="feedSourceTag">StockNet + NLP</span>
+        </div>
+        <div class="space-y-3 text-xs font-mono">
           <div>
-            <div class="flex justify-between mb-1"><span class="text-emerald-400">Bullish Polarity</span><span id="probBull">68.4%</span></div>
-            <div class="w-full bg-slate-800 h-2 rounded-full overflow-hidden"><div id="barBull" class="bg-emerald-500 h-full transition-all duration-300" style="width: 68.4%"></div></div>
+            <div class="flex justify-between mb-1"><span class="text-emerald-400">Bullish Polarity</span><span id="probBull" class="metric-value tabular">0%</span></div>
+            <div class="w-full bg-slate-800/80 h-1.5 rounded-full overflow-hidden">
+              <div id="barBull" class="bg-emerald-500 h-full w-full gpu-bar" style="transform: scaleX(0.5);"></div>
+            </div>
           </div>
           <div>
-            <div class="flex justify-between mb-1"><span class="text-rose-400">Bearish Polarity</span><span id="probBear">19.2%</span></div>
-            <div class="w-full bg-slate-800 h-2 rounded-full overflow-hidden"><div id="barBear" class="bg-rose-500 h-full transition-all duration-300" style="width: 19.2%"></div></div>
+            <div class="flex justify-between mb-1"><span class="text-rose-400">Bearish Polarity</span><span id="probBear" class="metric-value tabular">0%</span></div>
+            <div class="w-full bg-slate-800/80 h-1.5 rounded-full overflow-hidden">
+              <div id="barBear" class="bg-rose-500 h-full w-full gpu-bar" style="transform: scaleX(0.25);"></div>
+            </div>
           </div>
           <div>
-            <div class="flex justify-between mb-1"><span class="text-slate-400">Neutral / Noise</span><span id="probNeut">12.4%</span></div>
-            <div class="w-full bg-slate-800 h-2 rounded-full overflow-hidden"><div id="barNeut" class="bg-slate-500 h-full transition-all duration-300" style="width: 12.4%"></div></div>
+            <div class="flex justify-between mb-1"><span class="text-slate-400">Neutral / Noise</span><span id="probNeut" class="metric-value tabular">0%</span></div>
+            <div class="w-full bg-slate-800/80 h-1.5 rounded-full overflow-hidden">
+              <div id="barNeut" class="bg-slate-400 h-full w-full gpu-bar" style="transform: scaleX(0.25);"></div>
+            </div>
           </div>
         </div>
-        <div class="grid grid-cols-4 gap-1.5 mt-3 text-[10px] font-mono text-center">
-          <div class="bg-emerald-950/60 border border-emerald-700/40 py-1 rounded text-emerald-300">Greed 44%</div>
-          <div class="bg-amber-950/60 border border-amber-700/40 py-1 rounded text-amber-300">Hype 28%</div>
-          <div class="bg-rose-950/60 border border-rose-700/40 py-1 rounded text-rose-300">Fear 16%</div>
-          <div class="bg-sky-950/60 border border-sky-700/40 py-1 rounded text-sky-300">Sarcasm 12%</div>
+        <div class="grid grid-cols-4 gap-1.5 mt-3.5 text-[10px] font-mono text-center">
+          <div class="bg-emerald-950/40 border border-emerald-500/20 py-1 rounded text-emerald-300 tabular" id="emoGreed">Greed 44%</div>
+          <div class="bg-amber-950/40 border border-amber-500/20 py-1 rounded text-amber-300 tabular" id="emoHype">Hype 28%</div>
+          <div class="bg-rose-950/40 border border-rose-500/20 py-1 rounded text-rose-300 tabular" id="emoFear">Fear 16%</div>
+          <div class="bg-sky-950/40 border border-sky-500/20 py-1 rounded text-sky-300 tabular" id="emoSarc">Sarc 12%</div>
         </div>
       </div>
     </div>
 
-    <!-- Center Column: Institutional Price & Sentiment Divergence Chart + Challenge Arena (6 Cols) -->
-    <div class="col-span-12 lg:col-span-6 flex flex-col gap-4">
-      <div class="glass-panel p-4 flex flex-col h-[410px]">
+    <!-- Center Column: Interactive Retina Chart + Chapter 3 Challenge -->
+    <div class="col-span-12 lg:col-span-6 flex flex-col gap-4 stagger-in" style="animation-delay: 85ms;">
+      <div class="card p-4 flex flex-col h-[410px] relative">
         <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
           <div class="flex items-center gap-2.5">
-            <span class="font-bold text-white text-base font-mono" id="activeTicker">NVDA</span>
-            <span class="text-sm font-mono text-emerald-400 font-bold" id="activePrice">$138.40</span>
-            <span class="text-[10px] font-mono bg-emerald-950 text-emerald-300 border border-emerald-600/50 px-2 py-0.5 rounded" id="alphaBadge">
-              ALPHA SCORE: +0.74 (STRONG BUY)
+            <span class="font-bold text-white text-base font-mono metric-value" id="activeTicker">GOOG</span>
+            <span class="text-sm font-mono text-emerald-400 font-semibold metric-value tabular" id="activePrice">$172.80</span>
+            <span class="text-[10px] font-mono bg-emerald-950/70 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded metric-value" id="alphaBadge">
+              ALPHA +0.62 (BUY)
             </span>
           </div>
-          <div class="flex gap-1.5 text-xs font-mono">
-            <button onclick="selectTicker('NVDA')" class="ticker-btn px-2.5 py-1 rounded bg-cyan-600 text-white font-semibold">NVDA</button>
-            <button onclick="selectTicker('AAPL')" class="ticker-btn px-2.5 py-1 rounded bg-slate-800 text-slate-300 hover:bg-slate-700">AAPL</button>
-            <button onclick="selectTicker('TSLA')" class="ticker-btn px-2.5 py-1 rounded bg-slate-800 text-slate-300 hover:bg-slate-700">TSLA</button>
-            <button onclick="selectTicker('MSFT')" class="ticker-btn px-2.5 py-1 rounded bg-slate-800 text-slate-300 hover:bg-slate-700">MSFT</button>
-            <button onclick="selectTicker('BTC')" class="ticker-btn px-2.5 py-1 rounded bg-slate-800 text-slate-300 hover:bg-slate-700">BTC</button>
+
+          <!-- Quick Tickers + Origin-Aware All 87 StockNet Popover Trigger -->
+          <div class="flex items-center gap-1 text-[11px] font-mono relative">
+            <button onclick="selectTicker('GOOG')" class="ticker-btn btn-tactile px-2.5 py-1 rounded-md bg-cyan-500/20 text-cyan-300 border border-cyan-400/40 font-semibold">GOOG</button>
+            <button onclick="selectTicker('AAPL')" class="ticker-btn btn-tactile px-2.5 py-1 rounded-md bg-slate-800/80 text-slate-300 border border-transparent">AAPL</button>
+            <button onclick="selectTicker('AMZN')" class="ticker-btn btn-tactile px-2.5 py-1 rounded-md bg-slate-800/80 text-slate-300 border border-transparent">AMZN</button>
+            <button onclick="selectTicker('NVDA')" class="ticker-btn btn-tactile px-2.5 py-1 rounded-md bg-slate-800/80 text-slate-300 border border-transparent">NVDA</button>
+            <button onclick="selectTicker('TSLA')" class="ticker-btn btn-tactile px-2.5 py-1 rounded-md bg-slate-800/80 text-slate-300 border border-transparent">TSLA</button>
+            <button onclick="selectTicker('MSFT')" class="ticker-btn btn-tactile px-2.5 py-1 rounded-md bg-slate-800/80 text-slate-300 border border-transparent">MSFT</button>
+
+            <button id="allTickersBtn" onclick="toggleDirectoryPopover()" class="btn-tactile px-2.5 py-1 rounded-md bg-slate-900 border border-white/15 text-slate-200 flex items-center gap-1">
+              <span>All 87</span>
+              <svg class="w-3 h-3 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+            </button>
+
+            <!-- Origin-Aware Directory Popover -->
+            <div id="tickerPopover" data-open="false" class="popover-panel absolute right-0 top-9 w-72 bg-[#0d1322] border border-white/15 rounded-xl shadow-2xl p-3 z-40">
+              <input id="tickerSearch" type="text" placeholder="Search 87 StockNet tickers (WMT, UPS, FB...)" oninput="filterDirectory(this.value)"
+                     class="w-full bg-slate-950 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400/50 mb-2 font-mono">
+              <div id="directoryList" class="max-h-56 overflow-y-auto space-y-1 pr-1"></div>
+            </div>
           </div>
         </div>
-        <canvas id="alphaCanvas" class="flex-1 w-full bg-[#03050a] rounded border border-slate-800"></canvas>
-        <div class="flex justify-between text-[10px] font-mono text-slate-400 mt-2">
-          <span>── Solid Candles: Market Price Action</span>
-          <span class="text-cyan-400">── Cyan Overlay: Weighted Multi-Factor Sentiment Alpha</span>
-          <span class="text-amber-400">▲ Divergence Signal</span>
+
+        <!-- Retina Canvas + Scrubber Tooltip -->
+        <div class="relative flex-1 w-full bg-[#04060d] rounded-lg border border-white/10 overflow-hidden">
+          <canvas id="alphaCanvas" class="w-full h-full block cursor-crosshair"></canvas>
+          <div id="chartTooltip" data-visible="false" data-instant="false" class="chart-tooltip bg-slate-900/95 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] font-mono shadow-xl">
+            <div class="text-slate-400" id="ttBar">Bar #1</div>
+            <div class="text-white font-semibold" id="ttPrice">$0.00</div>
+            <div class="text-cyan-300" id="ttAlpha">Alpha: +0.00</div>
+          </div>
+        </div>
+
+        <div class="flex justify-between text-[10px] font-mono text-slate-400 mt-2.5">
+          <span>── Market Price Candles</span>
+          <span class="text-cyan-300">── Sentiment Alpha Curve</span>
+          <span class="text-slate-300">Hover chart to inspect signals</span>
         </div>
       </div>
 
-      <!-- Chapter 3 Interactive Challenge Game -->
-      <div class="glass-panel p-4 flex-1 flex flex-col justify-between">
+      <!-- Chapter 3 Sentiment Divergence Challenge -->
+      <div class="card p-4 flex-1 flex flex-col justify-between">
         <div>
           <div class="flex justify-between items-center mb-2">
-            <h2 class="text-xs font-bold uppercase tracking-wider text-amber-400">🎮 Chapter 3: Sentiment Divergence Challenge Arena</h2>
-            <span class="text-xs font-mono text-slate-300">Trader Score: <strong class="text-amber-400" id="gamePoints">1,250 XP</strong></span>
+            <h2 class="text-[11px] font-semibold uppercase tracking-wider text-amber-400">Chapter 3 · Sentiment Divergence Challenge</h2>
+            <span class="text-xs font-mono text-slate-300 tabular">Score: <strong class="text-amber-300" id="gamePoints">1,250 XP</strong></span>
           </div>
-          <div class="bg-slate-950/90 border border-slate-800 rounded-lg p-3 text-xs mb-3">
-            <div class="flex justify-between items-center mb-1">
-              <span class="font-semibold text-white" id="scenarioTitle">Case #412: Price Dropping -2.4% while Verified FinTwit Accumulation Surges (+0.86)</span>
-              <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-700/50">BULLISH DIVERGENCE</span>
+          <div class="bg-slate-950/70 border border-white/10 rounded-lg p-3 text-xs mb-3">
+            <div class="flex flex-wrap justify-between items-center gap-2 mb-1">
+              <span class="font-medium text-white" id="scenarioTitle">Case #412: Price Dipping -2.4% while Verified FinTwit Sentiment Surges (+0.86)</span>
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-950/60 text-amber-300 border border-amber-500/30">ACCUMULATION</span>
             </div>
-            <p class="text-slate-400 text-[11px] leading-relaxed" id="scenarioDesc">
-              Retail panic is dragging intraday price lower, but high-credibility institutional flow and StockNet sentiment momentum have spiked +3.2σ. Identify the optimal algorithmic action:
+            <p class="text-slate-400 text-[11px] leading-relaxed">
+              Retail stop-outs are pushing price lower while verified institutional mentions on StockNet show strong positive polarity. Select the matching quantitative action:
             </p>
           </div>
         </div>
-        <div class="flex gap-2.5">
-          <button onclick="submitChallenge('BUY')" class="flex-1 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-md font-bold text-xs transition">Accumulation Divergence (LONG)</button>
-          <button onclick="submitChallenge('SELL')" class="flex-1 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-md font-bold text-xs transition">Extreme Greed Reversal (SHORT)</button>
-          <button onclick="submitChallenge('HOLD')" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-md font-semibold text-xs transition">Neutral / Hold</button>
+        <div class="flex gap-2">
+          <button onclick="submitChallenge('BUY')" class="btn-tactile flex-1 py-2 bg-emerald-600/90 hover:bg-emerald-500 text-white rounded-lg font-semibold text-xs">Accumulation (LONG)</button>
+          <button onclick="submitChallenge('SELL')" class="btn-tactile flex-1 py-2 bg-rose-600/90 hover:bg-rose-500 text-white rounded-lg font-semibold text-xs">Extreme Greed Reversal (SHORT)</button>
+          <button onclick="submitChallenge('HOLD')" class="btn-tactile px-4 py-2 bg-slate-800 text-slate-300 rounded-lg font-medium text-xs">Hold</button>
         </div>
-        <div id="challengeFeedback" class="mt-2.5 text-xs font-mono hidden"></div>
+        <div id="challengeFeedback" data-visible="false" class="feedback-box text-xs font-mono rounded-lg px-3 py-2 border"></div>
       </div>
     </div>
 
-    <!-- Right Column: Multi-Factor Alpha & Fractional Kelly Risk Manager (3 Cols) -->
-    <div class="col-span-12 lg:col-span-3 flex flex-col gap-4">
-      <!-- Formula Card -->
-      <div class="glass-panel p-4">
-        <h2 class="text-xs font-bold uppercase tracking-wider text-emerald-400 mb-3">⚡ Multi-Factor Alpha Engine</h2>
-        <div class="bg-slate-950 p-2.5 rounded border border-slate-800 font-mono text-[10px] text-cyan-300 mb-3">
+    <!-- Right Column: Multi-Factor Alpha & Kelly Risk Manager -->
+    <div class="col-span-12 lg:col-span-3 flex flex-col gap-4 stagger-in" style="animation-delay: 120ms;">
+      <div class="card p-4">
+        <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-300 mb-3">Multi-Factor Alpha Formula</h2>
+        <div class="bg-slate-950/90 px-3 py-2 rounded-lg border border-white/10 font-mono text-[10px] text-cyan-300 mb-3">
           α = 0.30·S_sent + 0.25·S_vol + 0.25·S_mom + 0.20·S_inf
         </div>
         <div class="space-y-2 text-xs font-mono">
-          <div class="flex justify-between"><span class="text-slate-400">Sentiment Score (30%):</span><span class="text-emerald-400" id="fSent">+0.81</span></div>
-          <div class="flex justify-between"><span class="text-slate-400">Volume Z-Score (25%):</span><span class="text-cyan-400" id="fVol">+0.68</span></div>
-          <div class="flex justify-between"><span class="text-slate-400">Momentum 5D (25%):</span><span class="text-emerald-400" id="fMom">+0.62</span></div>
-          <div class="flex justify-between"><span class="text-slate-400">Influencer Weight (20%):</span><span class="text-amber-400" id="fInf">+0.85</span></div>
-          <hr class="border-slate-800 my-1">
-          <div class="flex justify-between font-bold text-sm"><span>Composite Alpha:</span><span class="text-emerald-400" id="fTotal">+0.742</span></div>
+          <div class="flex justify-between"><span class="text-slate-400">Sentiment Score (30%)</span><span class="text-emerald-400 metric-value tabular" id="fSent">+0.68</span></div>
+          <div class="flex justify-between"><span class="text-slate-400">Social Volume Z (25%)</span><span class="text-cyan-300 metric-value tabular" id="fVol">+0.59</span></div>
+          <div class="flex justify-between"><span class="text-slate-400">5D Momentum (25%)</span><span class="text-emerald-400 metric-value tabular" id="fMom">+0.52</span></div>
+          <div class="flex justify-between"><span class="text-slate-400">Influencer Weight (20%)</span><span class="text-amber-300 metric-value tabular" id="fInf">+0.71</span></div>
+          <div class="h-px bg-white/10 my-1.5"></div>
+          <div class="flex justify-between font-semibold text-[13px]"><span>Composite Alpha</span><span class="text-emerald-400 metric-value tabular" id="fTotal">+0.625</span></div>
         </div>
       </div>
 
-      <!-- Kelly Criterion Risk Calculator -->
-      <div class="glass-panel p-4 flex-1 flex flex-col justify-between">
+      <!-- Fractional Kelly Criterion Sizing -->
+      <div class="card p-4 flex-1 flex flex-col justify-between">
         <div>
-          <h2 class="text-xs font-bold uppercase tracking-wider text-rose-400 mb-3">🛡️ Fractional Kelly Risk Engine</h2>
-          <div class="space-y-3 text-xs font-mono">
+          <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-300 mb-3">Fractional Kelly Risk Sizing</h2>
+          <div class="space-y-3.5 text-xs font-mono">
             <div>
-              <div class="flex justify-between text-slate-400 mb-1"><span>Win Probability (p):</span><span id="kWinVal" class="text-white">60%</span></div>
-              <input type="range" id="kWin" min="40" max="80" value="60" oninput="calcKelly()" class="w-full accent-cyan-400">
+              <div class="flex justify-between text-slate-400 mb-1.5"><span>Win Probability (p)</span><span id="kWinVal" class="text-white tabular font-semibold">60%</span></div>
+              <input type="range" id="kWin" min="40" max="80" value="60" oninput="calcKelly()" class="w-full">
             </div>
             <div>
-              <div class="flex justify-between text-slate-400 mb-1"><span>Reward-to-Risk Ratio (b):</span><span id="kRatioVal" class="text-white">2.0 : 1</span></div>
-              <input type="range" id="kRatio" min="10" max="40" value="20" oninput="calcKelly()" class="w-full accent-cyan-400">
+              <div class="flex justify-between text-slate-400 mb-1.5"><span>Reward / Risk Ratio (b)</span><span id="kRatioVal" class="text-white tabular font-semibold">2.0 : 1</span></div>
+              <input type="range" id="kRatio" min="10" max="40" value="20" oninput="calcKelly()" class="w-full">
             </div>
-            <div class="bg-slate-950 border border-slate-800 rounded p-3 space-y-1.5 mt-2">
-              <div class="flex justify-between"><span class="text-slate-400">Full Kelly f*:</span><span class="text-amber-400" id="kFull">40.0%</span></div>
-              <div class="flex justify-between"><span class="text-slate-400">Half-Kelly Cap:</span><span class="text-emerald-400 font-bold" id="kSafe">20.0% (Max 25%)</span></div>
-              <div class="flex justify-between"><span class="text-slate-400">Position Allocation:</span><span class="text-cyan-300 font-bold" id="kDollar">$32,217.26</span></div>
-              <div class="flex justify-between"><span class="text-slate-400">Trailing Stop Loss:</span><span class="text-rose-400">-2.25%</span></div>
+            <div class="bg-slate-950/80 border border-white/10 rounded-lg p-3 space-y-1.5 mt-2">
+              <div class="flex justify-between"><span class="text-slate-400">Full Kelly f*</span><span class="text-amber-300 tabular" id="kFull">40.0%</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">Half-Kelly Cap</span><span class="text-emerald-400 font-semibold tabular" id="kSafe">20.0% (Max 25%)</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">Position Size</span><span class="text-cyan-300 font-semibold tabular" id="kDollar">$32,217.26</span></div>
+              <div class="flex justify-between"><span class="text-slate-400">Trailing Stop</span><span class="text-rose-400 tabular">-2.25%</span></div>
             </div>
           </div>
         </div>
-        <button onclick="executePaperTrade()" class="w-full mt-4 py-2.5 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-bold text-xs rounded-md shadow-lg shadow-cyan-500/20 transition font-mono">
-          ROUTE SIMULATED ORDER VIA ALPACA/MOCK
+        <button onclick="executePaperTrade()" class="btn-tactile w-full mt-4 py-2.5 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-xs rounded-lg font-mono">
+          Route Paper Order via Alpaca Mock
         </button>
       </div>
     </div>
 
   </div>
 
+  <!-- Sonner-style Interruptible Toast Stack -->
+  <div id="toast-viewport"></div>
+
   <script>
-    const tickersData = {
-      NVDA: { price: 138.40, alpha: "+0.74 (STRONG BUY)", bull: 68.4, bear: 19.2, neut: 12.4, sent: "+0.81", vol: "+0.68", mom: "+0.62", inf: "+0.85", total: "+0.742", series: [128, 130, 129, 132, 131, 134, 133, 136, 135, 138.4] },
-      AAPL: { price: 229.80, alpha: "+0.41 (BUY)", bull: 54.0, bear: 26.0, neut: 20.0, sent: "+0.48", vol: "+0.39", mom: "+0.35", inf: "+0.44", total: "+0.414", series: [224, 225, 223, 226, 227, 226, 228, 227, 229, 229.8] },
-      TSLA: { price: 342.15, alpha: "-0.58 (CONTRARIAN SELL)", bull: 96.2, bear: 2.8, neut: 1.0, sent: "-0.75", vol: "+0.88", mom: "-0.40", inf: "-0.62", total: "-0.580", series: [315, 325, 338, 349, 355, 352, 348, 345, 343, 342.15] },
-      MSFT: { price: 421.10, alpha: "+0.52 (BUY)", bull: 61.5, bear: 21.0, neut: 17.5, sent: "+0.55", vol: "+0.49", mom: "+0.48", inf: "+0.58", total: "+0.523", series: [410, 412, 414, 413, 416, 418, 417, 419, 420, 421.1] },
-      BTC:  { price: 96450,  alpha: "+0.66 (STRONG BUY)", bull: 72.1, bear: 15.4, neut: 12.5, sent: "+0.71", vol: "+0.79", mom: "+0.52", inf: "+0.61", total: "+0.661", series: [88000, 89500, 91000, 90200, 92400, 93800, 94100, 95000, 95800, 96450] }
+    const STOCKNET_CORPUS = {"AAPL": {"count": 20850, "bull": 32.6, "bear": 26.8, "neut": 40.6, "avg_ret": 0.107, "samples": [{"date": "2014-10-20", "text": "iPad unit sales have fallen for 2 straight quarters, while revenue has declined in 4 of the past 5 quarters. http://t.co/X4NJYInsYs $AAPL", "label": "BULLISH", "followers": 5182082}, {"date": "2014-06-04", "text": "Apple is flirting with a 52-week high as its stock split looms: http://t.co/rJVY2nvABS $AAPL http://t.co/pQ0VJ0QzpH", "label": "BULLISH", "followers": 3143963}, {"date": "2015-04-09", "text": "RT @WSJ: The Apple Watch isn't just a tiny iPhone. A tip sheet on how to use the new smartwatch: http://t.co/2XdBnGWWZ3 $AAPL http://t.co/T\u2026", "label": "BULLISH", "followers": 1968377}]}, "ABB": {"count": 101, "bull": 31.7, "bear": 26.7, "neut": 41.6, "avg_ret": 0.016, "samples": [{"date": "2016-02-26", "text": "During #EWeek2016 and every week, $ABB celebrates our engineers and the talent they bring to the team! https://t.co/ApGlnOp7qX", "label": "NEUTRAL", "followers": 111854}, {"date": "2015-10-27", "text": "How $ABB helped an air-purifying building open in time for @Expo2015Milano #Expo2015 https://t.co/yykGk3j0KD https://t.co/j6JY3lSmNX", "label": "BEARISH", "followers": 109913}, {"date": "2015-11-12", "text": "Invest In Global Infrastructure https://t.co/94agGfgqng $ABB $CBI $CAT $PXR", "label": "BEARISH", "followers": 80507}]}, "ABBV": {"count": 889, "bull": 31.3, "bear": 30.1, "neut": 38.6, "avg_ret": -0.122, "samples": [{"date": "2016-01-13", "text": "$HALO..Royalty Ramp, Partnerships, Royalty Pipeline Building. $RHBBY $BXLT $PFE $ABBV $LLY &amp; Janssen..#JPM16 https://t.co/nRVis7gwm3", "label": "BEARISH", "followers": 122495}, {"date": "2016-03-01", "text": "Introducing The 6% Dividend Growth Portfolio https://t.co/ZqhiXwlf4K $ABBV $APU $D $EPD $FAX $GM $IBM $PFE $STAG $T $UTG $WPC", "label": "BULLISH", "followers": 83518}, {"date": "2015-04-26", "text": "The Half-Million Dollar Income Project http://t.co/g2FDqQPK2V $CVX $EDU $ESV $NE $NLY $PGN $PTAXF $RCS $T $TSM $WMC $ABBV $HCP", "label": "NEUTRAL", "followers": 73560}]}, "AEP": {"count": 223, "bull": 23.8, "bear": 19.7, "neut": 56.5, "avg_ret": 0.014, "samples": [{"date": "2016-03-31", "text": "Ohio regulators approve income guarantees for FirstEnergy, AEP https://t.co/j70YcxQrCL $FE $AEP", "label": "BULLISH", "followers": 20898}, {"date": "2014-05-09", "text": "$AEP - Q2 2014 American Electric Power Earnings Release - Time Not Supplied -&gt; http://t.co/fTctr67S5y #stock #stocks #stockaction", "label": "BEARISH", "followers": 18539}, {"date": "2015-10-22", "text": "American Electric Power Co Inc Q3 15 results: EPS came in at $1.06 (est $1.00); with Revenue of $4.4B (est $4.47B) $AEP", "label": "NEUTRAL", "followers": 16746}]}, "AGFS": {"count": 8, "bull": 25.0, "bear": 25.0, "neut": 50.0, "avg_ret": -0.136, "samples": [{"date": "2016-03-01", "text": "clayton: AGFS 4.89 Agrofresh Solutions Inc $AGFS added to https://t.co/UC1q7KAlDh", "label": "NEUTRAL", "followers": 3484}, {"date": "2016-02-10", "text": "RT @talent4boards: AgroFresh appoints Marc Lasry to #BoardOfDirectors as Independent Director https://t.co/zLBAe2QESV $AGFS #CorpGov @AgroF\u2026", "label": "BEARISH", "followers": 2641}, {"date": "2016-03-23", "text": "AgroFresh Solutions Inc $AGFS Director Buys $20,230.00 in Stock https://t.co/p87r8HZrxC", "label": "BULLISH", "followers": 1108}]}, "AMGN": {"count": 976, "bull": 34.3, "bear": 28.6, "neut": 37.1, "avg_ret": 0.162, "samples": [{"date": "2015-03-31", "text": "Amgen has lost another round in its battle to fend off a biosimilar rival http://t.co/0PaJJDLjIn $AMGN $NVS", "label": "BEARISH", "followers": 6090082}, {"date": "2015-04-08", "text": "RT @WrigleyTom: Biotech related | nHod (11:35)  $INCY $CELG $BLUE $XNPT  $ACHN $THRX $JAZZ $TGTX  $IBB $BIB $XON $AMGN $ESPR  $CEMP $BLCM $\u2026", "label": "BULLISH", "followers": 1837439}, {"date": "2014-11-25", "text": "RT @pharmalot: Pharmalot.. Pharmalittle.. Good Morning.. headlines as a holiday break nears.. http://t.co/me4iy5Q1am @pharma $AMGN $AZN #FD\u2026", "label": "BEARISH", "followers": 419096}]}, "AMZN": {"count": 7213, "bull": 36.5, "bear": 25.5, "neut": 38.0, "avg_ret": 0.261, "samples": [{"date": "2014-04-02", "text": "Two big selling points of Amazon's FireTV: Voice-activated search and gaming capabilities. http://t.co/qtr5SgcXlk $AMZN", "label": "NEUTRAL", "followers": 4273538}, {"date": "2014-08-20", "text": "Amazon versus the world: a recent history http://t.co/Nxt2QLU9E6 $AMZN", "label": "NEUTRAL", "followers": 1326263}, {"date": "2014-12-10", "text": "RT @JPDesloges: Fibonacci Technical Levels  $AMZN, $AAPL, $FB, $GOOG    \u200b#amzn #aapl #fb #goog  http://t.co/STvSje9Laj", "label": "BEARISH", "followers": 1280538}]}, "BA": {"count": 1104, "bull": 29.0, "bear": 28.6, "neut": 42.4, "avg_ret": -0.309, "samples": [{"date": "2014-07-03", "text": "lets be clear--fixed income will do badly.. momentum stocks NO--$CAT, $UTX, $BA, $BAC yes. The critics here are, frankly, pathetic", "label": "BULLISH", "followers": 762402}, {"date": "2014-01-29", "text": "Boeing profit jumps 26 percent as commercial aircraft sale rises http://t.co/06H8Vl1sPh $BA", "label": "BEARISH", "followers": 294094}, {"date": "2014-01-24", "text": "Yes. Yes it is -- Boeing says Dreamliner reliability still not satisfactory -- http://t.co/x4sARRT7cm $BA", "label": "BEARISH", "followers": 292499}]}, "BABA": {"count": 3432, "bull": 27.3, "bear": 26.9, "neut": 45.8, "avg_ret": 0.014, "samples": [{"date": "2015-03-22", "text": "You may want to get your hands on $BABA shares: http://t.co/SqPeqmli7m http://t.co/8pDM9EXdUY", "label": "NEUTRAL", "followers": 1859462}, {"date": "2014-09-19", "text": "RT @RobertWeinstein: Lot's of love for $BABA out of the gate. Will it last though? It's a spectator sport for me today.", "label": "NEUTRAL", "followers": 1618414}, {"date": "2014-09-19", "text": "@CNBCtech @nyse ROCK ME BABY   $BABA", "label": "NEUTRAL", "followers": 1614374}]}, "BAC": {"count": 2569, "bull": 32.7, "bear": 31.9, "neut": 35.4, "avg_ret": 0.016, "samples": [{"date": "2015-01-15", "text": "RT @JonMarino: We've got $BAC missing, $BLK hitting, more bank earnings &amp; @jimcramer's pick this morning @TheStreetTV &gt; http://t.co/6", "label": "BEARISH", "followers": 1542615}, {"date": "2014-07-03", "text": "lets be clear--fixed income will do badly.. momentum stocks NO--$CAT, $UTX, $BA, $BAC yes. The critics here are, frankly, pathetic", "label": "BULLISH", "followers": 762402}, {"date": "2015-04-15", "text": "Volume leaders @ CBOE: $AAPL $NFLX $C $PBR $KMI $RIG $MCP $TWTR $GILD $BAC", "label": "BEARISH", "followers": 729212}]}, "BBL": {"count": 91, "bull": 37.4, "bear": 40.7, "neut": 21.9, "avg_ret": 0.084, "samples": [{"date": "2015-08-18", "text": "Dividend Contenders: 24 Increases Expected In The Next 11 Weeks http://t.co/XXAPOvemPW $ACN $ACU $ATNI $BANF $BBL $BHP $BMRC $BRO $CBU", "label": "BEARISH", "followers": 77812}, {"date": "2014-01-21", "text": "$BBL - Broker tips: BHP Billiton, SABMiller, African Barrick, Bookmakers -&gt; http://t.co/83cJpRYk9m #stock #stocks #stockaction", "label": "BEARISH", "followers": 18549}, {"date": "2014-03-05", "text": "$BBL - European stocks drop on China strains, Ukraine tension -&gt; http://t.co/WQJwv4MhjB #stock #stocks #stockaction", "label": "BEARISH", "followers": 18456}]}, "BCH": {"count": 11, "bull": 9.1, "bear": 9.1, "neut": 81.8, "avg_ret": -0.12, "samples": [{"date": "2015-12-31", "text": "$BCH - TheStreet Lowers Banco de Chile #BCH to Sell https://t.co/j8osGYYeYm", "label": "NEUTRAL", "followers": 5745}, {"date": "2015-10-25", "text": "Banco de Chile Sees Large Volume Increase $BCH https://t.co/jBUzsvLp66", "label": "NEUTRAL", "followers": 5510}, {"date": "2016-02-27", "text": "Capstone Asset Management Company Increases Stake in Banco de Chile $BCH https://t.co/w7qbHTfv1N #acn", "label": "NEUTRAL", "followers": 1390}]}, "BHP": {"count": 397, "bull": 32.2, "bear": 42.8, "neut": 25.0, "avg_ret": -0.147, "samples": [{"date": "2015-12-29", "text": "RT @Alicia_Barry: ASX 200 up for 8th straight day +0.7% to 5,246. $BGA Bega the standout +12.8%. Miners the losers $RIO - 3.1% $BHP -1.6%. \u2026", "label": "BULLISH", "followers": 324979}, {"date": "2015-09-23", "text": "$BHP Billiton and $Rio Tinto shares plunge at the open http://t.co/K7fNZ7gt6j http://t.co/HpTBGLuV5X", "label": "BEARISH", "followers": 102268}, {"date": "2015-07-14", "text": "RT @adamrollason: .@facebook shares soar - now worth more than $BHP, $CBA, Woolworths combined, says @jmcduling http://t.co/y9re82Ww8h http\u2026", "label": "BEARISH", "followers": 91127}]}, "BP": {"count": 682, "bull": 30.5, "bear": 30.9, "neut": 38.6, "avg_ret": -0.199, "samples": [{"date": "2014-12-10", "text": "Early Movers: $COST, $TOL, $KKD, $BRCM, $YUM, $BP &amp; more http://t.co/p0uqWcVLGq", "label": "BEARISH", "followers": 412201}, {"date": "2015-10-05", "text": "RT @TSTEnergy: BP Finalizes Record Settlement; What Next for Its Stock? $BP http://t.co/61EbnTJ0IP http://t.co/k2F9FDyknE", "label": "BULLISH", "followers": 197664}, {"date": "2014-01-28", "text": "RT @NASDAQ: #Invest in Luck. Try This #Oil Exploration Company. $CIE #stocks $BP http://t.co/n46dApPa9x", "label": "NEUTRAL", "followers": 188848}]}, "BRK-A": {"count": 15, "bull": 33.3, "bear": 46.7, "neut": 20.0, "avg_ret": 0.045, "samples": [{"date": "2014-10-29", "text": "RT @YahooFinance: Book Review: Berkshire Beyond Buffett http://t.co/J7kCj3aZOC via @AlephBlog $BRK-A http://t.co/aBMdFkxtO8", "label": "NEUTRAL", "followers": 10905}, {"date": "2015-03-30", "text": "RT @YahooFinance: Warren Buffett\u2019s performance by decade http://t.co/cDYRBSMk2q via @awealthofcs $BRK-A http://t.co/mIgBSheAcC", "label": "BULLISH", "followers": 10556}, {"date": "2015-01-28", "text": "Has Warren Buffett Lost His Touch? Not Even Close $BRK-A $BRK-B $COP  http://t.co/fHto71zrz1", "label": "BEARISH", "followers": 9248}]}, "BSAC": {"count": 19, "bull": 31.6, "bear": 26.3, "neut": 42.1, "avg_ret": 0.055, "samples": [{"date": "2015-08-07", "text": "Chile's Banking Industry Part 2: Banco Santander-Chile http://t.co/qnpQkiO4W4 $BSAC", "label": "BEARISH", "followers": 77466}, {"date": "2016-01-15", "text": "ANIP Stock Picked Click Here -&gt; https://t.co/9TmPV3TIyU  Trending $ANIP $PPP $BSAC #nasdaq #invest", "label": "BEARISH", "followers": 13409}, {"date": "2015-06-01", "text": "$BSAC received a new alert. Find out why at http://t.co/nZwqReM0tj #stocks #daytrading #trading #mkt  #NYSE #NASDAQ #markets 401", "label": "BEARISH", "followers": 6557}]}, "BUD": {"count": 233, "bull": 31.3, "bear": 27.5, "neut": 41.2, "avg_ret": 0.124, "samples": [{"date": "2014-04-09", "text": ".@Corona &amp; @_ModeloEspecial boost Constellation Brand's profit - Video: http://t.co/CAqb4Qun7o $STZ $BUD", "label": "BULLISH", "followers": 100702}, {"date": "2015-07-12", "text": "What Alcoa Told Us About Beer, Cars, And Planes http://t.co/hLUgdmRFb3 $BA $BUD $EADSY $F $KO $PEP $SBMRY $AA", "label": "NEUTRAL", "followers": 76693}, {"date": "2015-04-16", "text": "Appalachian Mountain Brewery: Community, Sustainability, Philanthropy, Distribution, And Cider http://t.co/Z9a4qfd0fx $BREW $BUD $HOPS", "label": "NEUTRAL", "followers": 73063}]}, "C": {"count": 2427, "bull": 29.5, "bear": 27.4, "neut": 43.1, "avg_ret": 0.029, "samples": [{"date": "2015-11-11", "text": "RT @WrigleyTom: Also, on Thurs ... Leon Cooperman, on Squawk Box - Holdings (6/30/15), via @HedgeMind  $AGN $C $AIG $FB $PCLN $GOOGL https:\u2026", "label": "BEARISH", "followers": 3230897}, {"date": "2014-04-01", "text": "Citigroup fired two traders over its Mexican fraud debacle. This is what happened: http://t.co/lJ0bc7vhVg $C", "label": "NEUTRAL", "followers": 979419}, {"date": "2015-04-15", "text": "Volume leaders @ CBOE: $AAPL $NFLX $C $PBR $KMI $RIG $MCP $TWTR $GILD $BAC", "label": "BULLISH", "followers": 729212}]}, "CAT": {"count": 1156, "bull": 26.6, "bear": 32.9, "neut": 40.5, "avg_ret": -0.204, "samples": [{"date": "2015-01-27", "text": "RT @CNNMoneyInvest: Warning sign: Lousy Caterpillar earnings drag stock market down http://t.co/7vD6UpZjDw via @Pat_Gillespie $CAT http://t\u2026", "label": "BEARISH", "followers": 925027}, {"date": "2014-07-03", "text": "lets be clear--fixed income will do badly.. momentum stocks NO--$CAT, $UTX, $BA, $BAC yes. The critics here are, frankly, pathetic", "label": "BULLISH", "followers": 762402}, {"date": "2015-12-07", "text": "From @themotleyfool: Time to buy Dow's 3 worst performers of 2015? (Think $WMT, $AXP, $CAT) https://t.co/0FzXNF9K0z", "label": "BEARISH", "followers": 411714}]}, "CELG": {"count": 1436, "bull": 35.1, "bear": 27.4, "neut": 37.5, "avg_ret": 0.28, "samples": [{"date": "2015-04-08", "text": "RT @WrigleyTom: Biotech related | nHod (11:35)  $INCY $CELG $BLUE $XNPT  $ACHN $THRX $JAZZ $TGTX  $IBB $BIB $XON $AMGN $ESPR  $CEMP $BLCM $\u2026", "label": "BULLISH", "followers": 1837439}, {"date": "2014-07-23", "text": "congratz to @aztecs99 for his buy $CELG, $BIIB, $GILD, $REGN call on our Off the Charts #MM segment", "label": "BULLISH", "followers": 767569}, {"date": "2015-05-01", "text": "2 of the largest biotech stocks reported earnings yesterday. Both are green today  $GILD http://t.co/iIg9unoJHd $CELG http://t.co/w2fY2TlBUT", "label": "BULLISH", "followers": 428250}]}, "CHL": {"count": 241, "bull": 14.1, "bear": 27.0, "neut": 58.9, "avg_ret": -0.187, "samples": [{"date": "2015-08-27", "text": "Tencent: O Canada! http://t.co/IVhRaYdBW4 $AAPL #APPLE $BABA $BCE $BIDU $CHL $FB $GOOG $PYPL $RCI $T $V $VZ $MA $TCEHY $GOOGL", "label": "BULLISH", "followers": 78265}, {"date": "2015-02-06", "text": "China Telecom Sets Ambitious 4G Target http://t.co/IOXlLyRqRm $CHU $CHL $CHA", "label": "BEARISH", "followers": 69318}, {"date": "2014-04-21", "text": "Apple Earnings Preview: We've Heard This Story Before http://t.co/9EFyEYSNJj $CHL $AAPL", "label": "NEUTRAL", "followers": 55347}]}, "CHTR": {"count": 311, "bull": 34.1, "bear": 26.4, "neut": 39.5, "avg_ret": 0.347, "samples": [{"date": "2015-07-09", "text": "3 Telecom and Cable Stocks With Safety and Huge Free Cash Flow  http://t.co/7ixEgmtEco  $T $CMCSA $CHTR", "label": "NEUTRAL", "followers": 194607}, {"date": "2015-05-26", "text": "RT @AnthonyMaglio: $TWC up but not at $195-$200 valuation. $CHTR $LBRDK $LBRDA all down in the morning U.S. trading hours. https://t.co/KfX\u2026", "label": "BULLISH", "followers": 101675}, {"date": "2015-11-26", "text": "Day Trading Chatroom for FREE! https://t.co/6opgxNOsvD #Stocks #Trading $NTES $CHTR $MODN $DHI $RAX $KSS $ALRM $UBIO https://t.co/6VySYMnB2l", "label": "NEUTRAL", "followers": 55628}]}, "CMCSA": {"count": 723, "bull": 36.8, "bear": 23.7, "neut": 39.5, "avg_ret": 0.043, "samples": [{"date": "2014-04-22", "text": "Earnings Alert: Comcast reports Q1 EPS $0.68 ex-items vs. $0.64 est.; Revs. $17.408B vs. $17.040B est. \u2022 http://t.co/3loSweM6WP $CMCSA", "label": "BULLISH", "followers": 1447684}, {"date": "2016-01-22", "text": ".@MagiciansSyfy rings the @Nasdaq Opening Bell!\ud83d\udca5 #TheMagicians $CMCSA https://t.co/CLk7HJaIpO", "label": "BULLISH", "followers": 451796}, {"date": "2015-07-09", "text": "3 Telecom and Cable Stocks With Safety and Huge Free Cash Flow  http://t.co/7ixEgmtEco  $T $CMCSA $CHTR", "label": "BULLISH", "followers": 194607}]}, "CODI": {"count": 34, "bull": 32.4, "bear": 32.4, "neut": 35.2, "avg_ret": -0.089, "samples": [{"date": "2014-05-30", "text": "$CODI - Is Compass Diversified Holdings (CODI) Stock A Great Combo of Value an... -&gt; http://t.co/x86fgTUqvV #stock #stocks #stockaction", "label": "BULLISH", "followers": 18567}, {"date": "2015-05-18", "text": "CODI Compass Diversified Holdings 52Wk Low Click Here -&gt; http://t.co/SQn2QloNND  Trending $CODI $SH $SH $BABA #CODI #finance #finance", "label": "NEUTRAL", "followers": 13019}, {"date": "2015-10-06", "text": "$CODI received a new alert. Find out why at http://t.co/nZwqReM0tj #stocks #daytrading #trading #mkt  #NYSE #NASDAQ #markets 392", "label": "BULLISH", "followers": 7213}]}, "CSCO": {"count": 1571, "bull": 29.5, "bear": 23.6, "neut": 46.9, "avg_ret": 0.253, "samples": [{"date": "2014-08-13", "text": "$CSCO said the networking-equipment maker would cut up to 6,000 jobs starting in Q1.  http://t.co/yEYSCnrTKn http://t.co/cxDpxD19PA", "label": "NEUTRAL", "followers": 1104711}, {"date": "2014-02-12", "text": "RT @lauramandaro: Cisco's John Chambers is talking.. here's what has happened with the stock and Nasdaq after past calls  $CSCO http://t.co\u2026", "label": "BULLISH", "followers": 941180}, {"date": "2015-02-11", "text": "Grew revenues this quarter to $11.9B, up 7% y/y. $CSCO #CSCOQ2FY15", "label": "BEARISH", "followers": 444261}]}, "CVX": {"count": 1274, "bull": 26.8, "bear": 30.0, "neut": 43.2, "avg_ret": -0.032, "samples": [{"date": "2014-12-03", "text": "RT @MattMEgan5: $40 #oil doesn't scare #BigOil companies like #ExxonMobil &amp; @Chevron. Here's why: http://t.co/ulzvdo4Z60 $CVX $XOM http:", "label": "NEUTRAL", "followers": 872172}, {"date": "2016-03-23", "text": "The most followed energy sector ETF has been in a downtrend for 400+ days. This chart: https://t.co/2f5Ua5tnNY  $XLE $CVX $XOM", "label": "BEARISH", "followers": 501152}, {"date": "2016-02-22", "text": "See the big blue bar to the far right?  That's energy sector revenue growth \ud83d\ude31 https://t.co/iAbCgIWpAv   $XOM $CVX https://t.co/p8hqM0lwMg", "label": "BULLISH", "followers": 498667}]}, "D": {"count": 5084, "bull": 17.8, "bear": 22.7, "neut": 59.5, "avg_ret": -0.04, "samples": [{"date": "2015-12-10", "text": "@JacquelinePSUV deberias explicar donde estan los U$D 14 millardos que te robaste para la limpieza del rio Guaire  https://t.co/KwpIv21OzF", "label": "BEARISH", "followers": 682051}, {"date": "2015-12-09", "text": "Ex Fiscal Gilberto Landaeta el del caso Anderson se compro 1 PH en Av Avila,Resd La Bastide Alta Florida en U$D 1millon,de donde saco eso?", "label": "NEUTRAL", "followers": 681184}, {"date": "2015-10-22", "text": "@JacquelinePSUV deberias explicar donde estan los U$D 14 millardos que te robaste para la limpieza del rio Guaire https://t.co/KwpIv21OzF", "label": "BULLISH", "followers": 649473}]}, "DHR": {"count": 187, "bull": 28.3, "bear": 20.9, "neut": 50.8, "avg_ret": 0.112, "samples": [{"date": "2016-01-07", "text": "Achieving Alpha Is Tricky - But Not Impossible - With Limited 401(k) Options https://t.co/7mfQxJetWt $AAPL #APPLE $ALXN $AMZN $DHR $FB", "label": "BEARISH", "followers": 81898}, {"date": "2015-05-13", "text": "RT @BenzingaPro: Morning Market Gainers $BSI $DHR $HDP $ICCC $WPZ $RENT $TUBE $WMB $PLL $VRTX http://t.co/kjytsJs2oJ", "label": "BULLISH", "followers": 48459}, {"date": "2014-06-08", "text": "#Barron's Recap: The New Face Of #WallStreet $DHR $EOG $MS #premarket http://t.co/Vfps5QpXja", "label": "NEUTRAL", "followers": 36345}]}, "DIS": {"count": 1959, "bull": 29.8, "bear": 24.5, "neut": 45.7, "avg_ret": 0.012, "samples": [{"date": "2016-03-11", "text": "RT @USATODAYmoney: How Coke, Disney use data to donate smarter: https://t.co/1gokohKseH (Photo: Coca-Cola) $DIS $KO https://t.co/pVlSi3HwOw", "label": "BULLISH", "followers": 2108177}, {"date": "2014-03-24", "text": "Disney to buy YouTube network Maker Studios for at least $500M - Reuters \u2022 $DIS", "label": "BEARISH", "followers": 1424090}, {"date": "2014-07-29", "text": "RT @nyse: All heroes start somewhere: @Marvel's @Guardians stars @PrattPrattPratt &amp; @ZoeSaldana open trading @NYSE. $DIS http://t.co/BQm", "label": "BEARISH", "followers": 1327073}]}, "DUK": {"count": 267, "bull": 26.6, "bear": 18.0, "neut": 55.4, "avg_ret": 0.07, "samples": [{"date": "2014-08-12", "text": "$DUK #bto OCT14 $75 Cs @ .45", "label": "NEUTRAL", "followers": 173339}, {"date": "2016-02-04", "text": "Natural Gas Utilities: Gobble, Gobble, Gobble https://t.co/JduJ8RSqBS $AGR $AQUNF $ATO $BKH $CNIG $CNP $D $DM $DUK $EMRAF $GAS $GASFX $NFG", "label": "NEUTRAL", "followers": 82837}, {"date": "2015-03-31", "text": "4.2% Dividend Duke Energy Should Benefit From The Dovish Fed And Growing Profits http://t.co/z45WZ41iL6 $DUK", "label": "BULLISH", "followers": 72279}]}, "EXC": {"count": 283, "bull": 29.3, "bear": 27.6, "neut": 43.1, "avg_ret": -0.041, "samples": [{"date": "2014-04-30", "text": "Commodities Today: Utility Mergers And Acquisitions To Pick Up http://t.co/CoZscPIvDP $DUK $EXC $POM $SCG $WR", "label": "BEARISH", "followers": 55688}, {"date": "2014-04-01", "text": "Energize Your Portfolio With NRG And Exelon http://t.co/KX4EGWScKn $D $DO $EXC $NE $NRG", "label": "NEUTRAL", "followers": 54357}, {"date": "2014-03-27", "text": "RT @OptionRunners: Bullish options activity today on $AOL, $BAX, $SBS and $SRE. Bearish activity on $BCR, $EXC and $WU", "label": "BULLISH", "followers": 32273}]}, "FB": {"count": 12028, "bull": 39.5, "bear": 24.9, "neut": 35.6, "avg_ret": 0.438, "samples": [{"date": "2014-09-30", "text": "What you need to know about Atlas, Facebook's revamped ad platform: http://t.co/RRitdpT1mI $FB", "label": "NEUTRAL", "followers": 5076784}, {"date": "2014-02-21", "text": "RT @WSJAsia: Even with WhatsApp, here's why Facebook is still a tough sell in Asia: http://t.co/wIYihebLmd $FB http://t.co/VP4e97PGAt", "label": "BEARISH", "followers": 4085471}, {"date": "2014-02-20", "text": "What do you think of Facebook's WhatsApp acquisition? Vote: http://t.co/GzD4AikouT $FB", "label": "BULLISH", "followers": 4081128}]}, "GD": {"count": 309, "bull": 29.1, "bear": 21.0, "neut": 49.9, "avg_ret": 0.163, "samples": [{"date": "2014-04-21", "text": "Members saw 5,000% gains on Penny Stock Alert's in 4 months! Subscribe Today: http://t.co/5B5saivZk0 $GD $JNJ $MOR.DE", "label": "NEUTRAL", "followers": 20302}, {"date": "2015-10-24", "text": "Our Pick On $GEQU Multiplied More Than 35 Times It's Value Since The Initial Alert! Big News: https://t.co/YzphAts7wM $GD $JNJ $MOR.DE", "label": "NEUTRAL", "followers": 19981}, {"date": "2015-11-23", "text": "$BMXC Gained Over 1,000% In The Past Week And A Half! Major Update: https://t.co/FFcwX6mYwm $GD $JNJ $MOR.DE", "label": "BEARISH", "followers": 19911}]}, "GE": {"count": 1943, "bull": 26.9, "bear": 25.9, "neut": 47.2, "avg_ret": 0.237, "samples": [{"date": "2015-04-10", "text": "$GE Swallows Itself to Give Markets a $50Bn Lift: $BX $SPY $UCO $USO $EWJ -- http://t.co/mBA8wgz1iV http://t.co/lXZuLjnLgd", "label": "BULLISH", "followers": 1049201}, {"date": "2014-12-17", "text": "RT @cicelydyson: How Google, GE and U.S. firms play the tax \u2018audit lottery\u2019 http://t.co/hZOTY7NhfO via @WSJ $GOOG $GE http://t.co/dyrC9tJG0C", "label": "BULLISH", "followers": 643812}, {"date": "2015-04-18", "text": "RT @KevinKingsbury: @FactSet: $GE's $13.6B 1Q loss is the biggest for any current S&amp;P 500 firm since what was the calamity of 4Q08.", "label": "NEUTRAL", "followers": 229102}]}, "GOOG": {"count": 7607, "bull": 33.9, "bear": 21.3, "neut": 44.8, "avg_ret": 0.325, "samples": [{"date": "2015-03-04", "text": "Google and Wal-Mart part ways over local shopping ads: http://t.co/sXg0oeSQEk $GOOG $WMT http://t.co/i3jK6FpoYo", "label": "NEUTRAL", "followers": 5936666}, {"date": "2015-08-11", "text": "10) Alphabet should separate Google Cloud + Google Apps into a standalone entity to realize future value. $GOOG #AWS #cloud", "label": "BULLISH", "followers": 1497445}, {"date": "2015-04-06", "text": "Apple Maps Now Includes Hotel Reviews From TripAdvisor and http://t.co/FEfVniauH1 $AAPL $GOOG $YELP $TRIP $PCLN http://t.co/8M9vodDEau", "label": "NEUTRAL", "followers": 1466977}]}, "HD": {"count": 1004, "bull": 33.0, "bear": 19.9, "neut": 47.1, "avg_ret": 0.322, "samples": [{"date": "2014-08-19", "text": "Options expected to be active @CBOE : $QQQ $SPY $RDEN $DKS $URBN $HD $TJX $MDT", "label": "BULLISH", "followers": 730561}, {"date": "2015-05-17", "text": "Earnings Week of 5/18 \u2013 5/22 http://t.co/VFIWsNTh6K $HD and $WMT kick things off Tuesday before the open", "label": "NEUTRAL", "followers": 729003}, {"date": "2015-12-20", "text": "Here are the BEST performing Dow stocks of 2015:  $NKE (Nike) +36% $HD (Home Depot) +26% $MCD (McDonald's) +25%  https://t.co/UYktZjniXi", "label": "NEUTRAL", "followers": 490242}]}, "HON": {"count": 305, "bull": 25.2, "bear": 22.3, "neut": 52.5, "avg_ret": 0.098, "samples": [{"date": "2014-12-03", "text": "3 stocks up 100%+ since appointing new CEOs:  Tim Cook $AAPL +101% Ursula Burns $XRX +101% Dave Cote $HON +179%  -&gt; http://t.co/myJ3m75H8", "label": "BULLISH", "followers": 389938}, {"date": "2014-07-18", "text": "$HON reported a 7.6% jump in earnings over its second quarter after achieving sales growth in all of its divisions  http://t.co/9hGVzRSEzo", "label": "BULLISH", "followers": 114123}, {"date": "2016-02-08", "text": "Honeywell: One Word - Margin Expansion https://t.co/95nYbkMHK3 $GE $HON", "label": "BEARISH", "followers": 82959}]}, "HRG": {"count": 36, "bull": 30.6, "bear": 30.6, "neut": 38.8, "avg_ret": 0.362, "samples": [{"date": "2014-11-25", "text": "RT @Street_Insider: Harbinger Group $HRG CEO Philip Falcone to Resign http://t.co/G03CQHgGiC", "label": "BULLISH", "followers": 32164}, {"date": "2014-12-03", "text": "Thomas Williams A., EVP &amp; CFO of Harbinger Group I Sells $694,734 Worth of $HRG - #Form4 #InsiderTrading - http://t.co/Ow6GZPPQPp", "label": "NEUTRAL", "followers": 8127}, {"date": "2015-05-07", "text": "Harbinger Group to release earnings on Friday.  $HRG http://t.co/pP537Kzxbi", "label": "BEARISH", "followers": 5311}]}, "HSBC": {"count": 134, "bull": 23.1, "bear": 29.9, "neut": 47.0, "avg_ret": -0.209, "samples": [{"date": "2016-02-25", "text": "Does The EU Have A Banking Crisis? https://t.co/Uug1TsZH5Z $DB $HSBC $SAN $BNPQY $CS", "label": "BULLISH", "followers": 83425}, {"date": "2014-12-08", "text": "The UK\u2019s FCA Reevaluate Fines Imposed On Lender http://t.co/FmN2xCtRPM $JPM  $C  $HSBC  $RBS  $UBS", "label": "BEARISH", "followers": 13911}, {"date": "2014-02-04", "text": "A list of futures contracts impacted by $HSBC last week http://t.co/ykEzjvVchI", "label": "BULLISH", "followers": 13183}]}, "IEP": {"count": 103, "bull": 26.2, "bear": 42.7, "neut": 31.1, "avg_ret": -0.301, "samples": [{"date": "2015-12-22", "text": "Google And Ford In Self-Driving Car Deal? https://t.co/c0yapUq9XF $BHI $BRDCY $DDC $F $GOOGL $HTZ $IEP $KCLI $LYFT $NTI $PBY $UBER $WNR", "label": "BULLISH", "followers": 81447}, {"date": "2014-03-21", "text": "a continued $HLF dip would help too\u2026lol for $IEP - I\u2019ll post a quick chart for u with notes since easier to show key levels @ridgeman999", "label": "NEUTRAL", "followers": 53720}, {"date": "2016-01-21", "text": "RT @ChrisMayerAgora: .@HorizonKinetics Q4 Commentary. Always good. $HHC $IEP $SLW https://t.co/XWz5xepzg9", "label": "BEARISH", "followers": 45719}]}, "INTC": {"count": 2007, "bull": 29.8, "bear": 25.1, "neut": 45.1, "avg_ret": 0.102, "samples": [{"date": "2015-04-14", "text": "There's one big earnings report coming up. And everyone in tech will be watching: INTEL -&gt; http://t.co/QFbPTpa4Mp $INTC", "label": "BEARISH", "followers": 422806}, {"date": "2016-02-11", "text": "Merrill Lynch has 4 beaten down blue chip dividend picks $DIS $INTC $KO $UTXd https://t.co/GgOHWVljXH", "label": "NEUTRAL", "followers": 196889}, {"date": "2015-03-16", "text": "The decline of the PC ---&gt; Intel Forecasts $1 Billion Revenue Drop http://t.co/sJMsT6JcBO $INTC", "label": "NEUTRAL", "followers": 159394}]}, "JNJ": {"count": 1342, "bull": 24.4, "bear": 20.6, "neut": 55.0, "avg_ret": 0.052, "samples": [{"date": "2014-04-15", "text": "A slew of key earnings reports today. You can track and discuss them here: http://t.co/7cOQNeGIaN #EarningsWall $KO $JNJ $SCHW $YHOO", "label": "BULLISH", "followers": 989844}, {"date": "2016-01-11", "text": "#JNJ CEO Alex Gorsky talks to @CNBC's @MegTirrell on @PowerLunch 1pm ET today about #JPM16 &amp; health care. $JNJ https://t.co/a6hqfO63xY", "label": "BEARISH", "followers": 125927}, {"date": "2014-04-14", "text": "Here are today's top research calls: $JNJ $MDT $MSFT $MA $V http://t.co/gAzwfGaQbQ", "label": "NEUTRAL", "followers": 101082}]}, "JPM": {"count": 2131, "bull": 28.2, "bear": 25.6, "neut": 46.2, "avg_ret": 0.041, "samples": [{"date": "2015-10-14", "text": "JPMorgan Chase earnings fall short http://t.co/lr2BrusJL6 $JPM http://t.co/ymrQsen2ho", "label": "BEARISH", "followers": 2142239}, {"date": "2015-10-13", "text": "RT @HalftimeReport: Top trades ahead of JPMorgan #earnings  http://t.co/Yd8620iUrG $JPM", "label": "NEUTRAL", "followers": 2141836}, {"date": "2014-08-12", "text": "Today's big private equity sale shows that JPMorgan can't always get what it wants http://t.co/z0RgCPeNC8 $JPM", "label": "NEUTRAL", "followers": 1316806}]}, "KO": {"count": 1529, "bull": 21.5, "bear": 19.9, "neut": 58.6, "avg_ret": -0.034, "samples": [{"date": "2016-03-11", "text": "RT @USATODAYmoney: How Coke, Disney use data to donate smarter: https://t.co/1gokohKseH (Photo: Coca-Cola) $DIS $KO https://t.co/pVlSi3HwOw", "label": "NEUTRAL", "followers": 2108177}, {"date": "2014-04-15", "text": "A slew of key earnings reports today. You can track and discuss them here: http://t.co/7cOQNeGIaN #EarningsWall $KO $JNJ $SCHW $YHOO", "label": "BULLISH", "followers": 989844}, {"date": "2014-07-31", "text": "Consumer Staples Stocks Are Getting Destroyed http://t.co/xH9Up7QXEx via @michaelbatnick $XLP $KO $CL", "label": "BEARISH", "followers": 362672}]}, "LMT": {"count": 455, "bull": 36.7, "bear": 22.0, "neut": 41.3, "avg_ret": 0.168, "samples": [{"date": "2015-08-26", "text": "Cost Estimates on New Air Force Bomber Draw Questions From Congress http://t.co/GK1DJ0ozWR $BA $LMT $NOC", "label": "BULLISH", "followers": 195092}, {"date": "2014-02-12", "text": "Rolls-Royce inks a $1B deal with #Lockheed Martin to supply engines for military aircraft: http://t.co/PJKUvGvYJM $LMT", "label": "BULLISH", "followers": 188643}, {"date": "2015-07-20", "text": "RT @TheDealNewsroom: Lockheed's $9B Sikorsky deal is part of broader portfolio shift http://t.co/PSLIqxLurY $LMT http://t.co/eB3EHOIdnE", "label": "BULLISH", "followers": 184496}]}, "MA": {"count": 724, "bull": 30.4, "bear": 24.3, "neut": 45.3, "avg_ret": 0.061, "samples": [{"date": "2015-02-15", "text": "RT @Cytegic: #Visa, #MasterCard to roll out new #cybersecurity features $V $MA http://t.co/wndxGxj7hK via @WSJ", "label": "NEUTRAL", "followers": 1093575}, {"date": "2015-01-30", "text": "This chart shows some of the growth MasterCard saw in 2014 around the world. Credit and debit cards. $MA http://t.co/vtLAt6lrwx", "label": "BULLISH", "followers": 404022}, {"date": "2014-04-14", "text": "Here are today's top research calls: $JNJ $MDT $MSFT $MA $V http://t.co/gAzwfGaQbQ", "label": "BULLISH", "followers": 101082}]}, "MCD": {"count": 1661, "bull": 27.6, "bear": 25.2, "neut": 47.2, "avg_ret": 0.243, "samples": [{"date": "2015-03-04", "text": "McDonald's U.S. restaurants will stop selling chicken raised with antibiotics important to human health: http://t.co/DroLmjzyUd $MCD", "label": "BULLISH", "followers": 5937170}, {"date": "2015-01-29", "text": "RT @jimcramer: Don't you love a stock that goes down when a co-founder ENDORSES its ceo? The same thing happened at $MCD before the firing.\u2026", "label": "BULLISH", "followers": 1614099}, {"date": "2014-12-09", "text": "Americans aren't loving McDonald's food, so why are they loving $MCD stock? http://t.co/2V2xQERXDc http://t.co/m9axAL7tUL", "label": "BEARISH", "followers": 1182937}]}, "MDT": {"count": 415, "bull": 26.7, "bear": 23.6, "neut": 49.7, "avg_ret": 0.067, "samples": [{"date": "2014-06-16", "text": "Tomorrow's show RT @imagestrmpress: @jimcramer what's your assessment of $MDT and $COV - yet another US company moving to Ireland", "label": "BEARISH", "followers": 758705}, {"date": "2014-08-19", "text": "Options expected to be active @CBOE : $QQQ $SPY $RDEN $DKS $URBN $HD $TJX $MDT", "label": "BULLISH", "followers": 730561}, {"date": "2014-04-14", "text": "Here are today's top research calls: $JNJ $MDT $MSFT $MA $V http://t.co/gAzwfGaQbQ", "label": "BEARISH", "followers": 101082}]}, "MMM": {"count": 549, "bull": 20.4, "bear": 18.6, "neut": 61.0, "avg_ret": 0.026, "samples": [{"date": "2015-08-27", "text": "The MnM Portfolio - August Supplement - Ask And You Shall Receive? http://t.co/7wHqmX02rI $AAPL #APPLE $CAH $CLDT $EMR $IBM $JNJ $MMM", "label": "BULLISH", "followers": 78250}, {"date": "2015-08-26", "text": "High-Quality Dividend Shopping List For This Pullback http://t.co/BTN445HAA6 $JNJ $PAYX $QCOM $MMM", "label": "BULLISH", "followers": 78247}, {"date": "2015-01-13", "text": "Still Waiting For The Bubble To Burst http://t.co/LE0zCkwxmi $DIS $INTC $JNJ $MMM $DIA", "label": "NEUTRAL", "followers": 67877}]}, "MO": {"count": 584, "bull": 32.5, "bear": 17.5, "neut": 50.0, "avg_ret": 0.144, "samples": [{"date": "2014-04-24", "text": "BREAKING: Altria 1Q Adj. EPS 57c, Est. 57c $MO", "label": "NEUTRAL", "followers": 223455}, {"date": "2015-10-12", "text": "My Retirement Portfolio Hit An All-Time High, So I Changed My Strategy http://t.co/TRxOEzjpCe $AGNC $GPRO $ORC $MO", "label": "BULLISH", "followers": 79861}, {"date": "2014-07-22", "text": "America isn't smoking as much http://t.co/CbcYqxMXzz $MO http://t.co/sNH43I6iyL", "label": "NEUTRAL", "followers": 64774}]}, "MRK": {"count": 1089, "bull": 25.6, "bear": 29.8, "neut": 44.6, "avg_ret": -0.04, "samples": [{"date": "2015-03-11", "text": "RT @pharmalot: Pharmalot.. Pharmalittle.. Good Morning.. headlines &amp; sunshine, too.. http://t.co/A5EnU971em #pharma $MRK $PFE $ZGNX #sta", "label": "BEARISH", "followers": 462420}, {"date": "2014-09-04", "text": "RT @Loftus: US Cost of Merck's Melanoma Drug: $12,500 Per Patient Per Month, Or $150K for Year's Worth Of Treatment $MRK", "label": "BEARISH", "followers": 388141}, {"date": "2015-07-05", "text": "Merck &amp; Co. is a buy at the moment. But just for now. --http://t.co/Y0WmggayEw $MRK", "label": "NEUTRAL", "followers": 182100}]}, "MSFT": {"count": 3601, "bull": 32.0, "bear": 24.1, "neut": 43.9, "avg_ret": 0.203, "samples": [{"date": "2015-07-20", "text": "RT @StockHighAlert: #PENNYSTOCKS $PUGE $TWTR $FB $MSFT  $PUGE READY TO GO KABOOM!  JOIN: PENNYSTOCKROYALTY@GMAIL.COM  @BIGMONEYMIKE6 http:/\u2026", "label": "BULLISH", "followers": 2049504}, {"date": "2016-01-28", "text": "Microsoft is treading water when it comes to hardware but it could take off next year $MSFT https://t.co/PfBVnyi6KD https://t.co/8TnitIBBf3", "label": "BULLISH", "followers": 1446421}, {"date": "2015-09-16", "text": "Why Latin American students want to work at @Microsoft instead of #Google http://t.co/AxG3hxyhkX $MSFT $GOOGL http://t.co/nByLL3IlNp", "label": "BULLISH", "followers": 1114936}]}, "NEE": {"count": 237, "bull": 21.1, "bear": 23.2, "neut": 55.7, "avg_ret": -0.073, "samples": [{"date": "2014-07-29", "text": "Q1 2014 Nextera Energy Inc Earnings Conference Call (Webcast) http://t.co/IF9pMAAbOM $NEE", "label": "BEARISH", "followers": 59524}, {"date": "2015-07-15", "text": "After Members Saw 400% Gains In 3 Weeks, We Are Releasing a MASSIVE new pick tomorrow: http://t.co/9s6B2BrMOC $NEE $APC $QRE", "label": "BULLISH", "followers": 23536}, {"date": "2015-07-15", "text": "Our Picks Have Been Killing The Markets Lately And We Have A New One Coming Tomorrow! Big News: http://t.co/pvt6OsiXuV $NEE $APC $QRE", "label": "BULLISH", "followers": 23535}]}, "NGG": {"count": 42, "bull": 33.3, "bear": 19.0, "neut": 47.7, "avg_ret": 0.002, "samples": [{"date": "2014-01-01", "text": "2013 Wrap-Up And Trading Set Review - Part III http://t.co/7UbPGZRBGv $AAPL #APPLE $BP $CNW $CSCO $CSX $CVX $GOOG $HPQ $IBM $INTC $NGG", "label": "NEUTRAL", "followers": 48087}, {"date": "2014-09-11", "text": "$NGG: RBC Capital Mkts cuts to Sector Perform", "label": "NEUTRAL", "followers": 12196}, {"date": "2014-06-20", "text": "$NGG received a new alert. Find out why at http://t.co/WHJp8eTsSr #stocks #daytrading #trading #mkt  #NYSE #NASDAQ #markets 437", "label": "NEUTRAL", "followers": 4932}]}, "NVS": {"count": 332, "bull": 22.3, "bear": 28.9, "neut": 48.8, "avg_ret": -0.084, "samples": [{"date": "2015-03-31", "text": "Amgen has lost another round in its battle to fend off a biosimilar rival http://t.co/0PaJJDLjIn $AMGN $NVS", "label": "BEARISH", "followers": 6090082}, {"date": "2014-12-15", "text": "RT @pharmalot: Pharmalot.. Pharmalittle.. Good Morning.. sunshines &amp; headlines for a new week.. http://t.co/3kj23PBMca #pharma $TEVA $NV", "label": "BEARISH", "followers": 425955}, {"date": "2015-06-06", "text": "Roche On The Wrong Side For Once In Shifting Analyst Forecasts http://t.co/Pah874Mx6x $IBB $RHHBF $RHHBY $VRTX $MRK $NVS $GILD $ATVBF", "label": "NEUTRAL", "followers": 75367}]}, "ORCL": {"count": 752, "bull": 31.5, "bear": 23.0, "neut": 45.5, "avg_ret": 0.101, "samples": [{"date": "2014-09-18", "text": "It's not just Larry Ellison. JetBlue's CEO is retiring in February; Clorox's CEO is stepping aside to become its chairman. $ORCL $JBLU $CLX", "label": "BULLISH", "followers": 382481}, {"date": "2015-11-10", "text": "2015 Software Startup IPOs And M&amp;A - What Does The Data Imply For 2016? https://t.co/bi0irIINRY $SAP $ORCL", "label": "NEUTRAL", "followers": 80423}, {"date": "2015-06-21", "text": "Cloud Computing Excitement Drives Oracle Valuation Too High http://t.co/evNYza76Jf $CRM $WDAY $ORCL", "label": "NEUTRAL", "followers": 75910}]}, "PCG": {"count": 217, "bull": 30.4, "bear": 16.1, "neut": 53.5, "avg_ret": 0.155, "samples": [{"date": "2014-05-02", "text": "Platinum Members saw our Penny Stock Picks, gain 4,000% so far this year! Subscribe Today: http://t.co/5B5saivZk0 $PCG $HBI $STUDY", "label": "BEARISH", "followers": 19592}, {"date": "2014-05-17", "text": "Our Penny Stock Picks saw 4,000% gains, so far this year! Get the next Pick Early: http://t.co/5B5saivZk0 $PCG $HBI $STUDY", "label": "NEUTRAL", "followers": 19378}, {"date": "2014-05-17", "text": "Our Penny Stock Picks saw 4,000% gains, so far this year! Get the next Pick Early: http://t.co/5B5saivZk0 $PCG $HBI $STUDY", "label": "NEUTRAL", "followers": 19375}]}, "PCLN": {"count": 2600, "bull": 28.3, "bear": 27.6, "neut": 44.1, "avg_ret": 0.124, "samples": [{"date": "2015-11-11", "text": "RT @WrigleyTom: Also, on Thurs ... Leon Cooperman, on Squawk Box - Holdings (6/30/15), via @HedgeMind  $AGN $C $AIG $FB $PCLN $GOOGL https:\u2026", "label": "NEUTRAL", "followers": 3230897}, {"date": "2015-05-01", "text": "RT @canuck2usa: $PCLN no further comment http://t.co/APvdrQOsz2", "label": "BULLISH", "followers": 1946574}, {"date": "2015-04-06", "text": "Apple Maps Now Includes Hotel Reviews From TripAdvisor and http://t.co/FEfVniauH1 $AAPL $GOOG $YELP $TRIP $PCLN http://t.co/8M9vodDEau", "label": "BULLISH", "followers": 1466977}]}, "PEP": {"count": 602, "bull": 26.4, "bear": 20.3, "neut": 53.3, "avg_ret": 0.147, "samples": [{"date": "2015-02-11", "text": "Get a breakdown of $PEP 2014 results: http://t.co/SNqDp4OBu2 #earnings https://t.co/olnZUl6L6C", "label": "BULLISH", "followers": 212353}, {"date": "2014-10-09", "text": "$PEP raises full-year 2014 core constant currency EPS growth target to 9% (previously 8%)  http://t.co/4vqSaGXaoa #earnings", "label": "NEUTRAL", "followers": 169975}, {"date": "2014-04-17", "text": "$PEP \u201cBalanced portfolios of brands, products &amp; geographies enable us to capture growth opportunities\u201d - Indra Nooyi http://t.co/vEnJJxw", "label": "BULLISH", "followers": 134339}]}, "PFE": {"count": 1546, "bull": 26.4, "bear": 30.8, "neut": 42.8, "avg_ret": -0.032, "samples": [{"date": "2015-11-23", "text": "RT @BizFleury: #Pfizer shares open lower after $160bn merger deal with Allergan $PFE https://t.co/TeQtHIby8z", "label": "BEARISH", "followers": 1628173}, {"date": "2014-01-10", "text": "Pfizer hopes an iPad game can detect Alzheimer\u2019s: http://t.co/BwzEPY8ivi \u2022 $PFE $AAPL", "label": "BEARISH", "followers": 1359937}, {"date": "2014-05-19", "text": "RT @ctymkiwcnn: AstraZeneca taking a beating after rejecting Pfizer's 'final' offer. Will $PFE give up the fight? $AZN http://t.co/K7nlSJd0\u2026", "label": "BULLISH", "followers": 722542}]}, "PG": {"count": 950, "bull": 23.6, "bear": 16.6, "neut": 59.8, "avg_ret": 0.084, "samples": [{"date": "2016-03-09", "text": "More Dogs of the Dow Are Breaking Out With Upside $XOM $PG $VZ $WMT https://t.co/oK4KjYD9ZO", "label": "NEUTRAL", "followers": 196937}, {"date": "2014-08-01", "text": "RT @DanaMattioli: P&amp;G Slim-Down Plans Follow \u2018Fit and Focused\u2019 M&amp;A Playbook http://t.co/KnOPksX12N $PG", "label": "BULLISH", "followers": 140286}, {"date": "2014-06-30", "text": "Ex-Procter &amp; Gamble CEO Bob McDonald... our new Veterans Affairs head? What's going on here?  http://t.co/vhiWEHKqzp $PG", "label": "BEARISH", "followers": 110769}]}, "PICO": {"count": 27, "bull": 40.7, "bear": 40.7, "neut": 18.6, "avg_ret": 0.616, "samples": [{"date": "2016-01-20", "text": "Reform PICO Now $PICO https://t.co/H5QDto8W1J #Corpgov #hedgefunds https://t.co/3wmFZ0Uv1Q", "label": "BULLISH", "followers": 31630}, {"date": "2016-03-20", "text": "$PICO received a new alert. Find out why at https://t.co/nZwqReM0tj #stocks #daytrading #trading #mkt  #NYSE #NASDAQ #markets 167", "label": "NEUTRAL", "followers": 8106}, {"date": "2016-03-30", "text": "PICO Holdings Inc $PICO Director Acquires $100,192.00 in Stock https://t.co/zvp3xm74jp", "label": "BEARISH", "followers": 2129}]}, "PM": {"count": 311, "bull": 29.3, "bear": 14.8, "neut": 55.9, "avg_ret": 0.297, "samples": [{"date": "2014-09-09", "text": "Price And Value http://t.co/s9Qr9Vb7O3 $TGT $DLR $PM", "label": "NEUTRAL", "followers": 61349}, {"date": "2014-05-30", "text": "E-Cigs Are A Different Industry From Traditional Tobacco http://t.co/UuZz2nPFc8 $BTI $LO $MO $PM $RAI", "label": "NEUTRAL", "followers": 56998}, {"date": "2014-05-22", "text": "Altria: What's The 2014 Dividend Raise? http://t.co/gUz08C2uJA $LO $PM $RAI $MO", "label": "NEUTRAL", "followers": 56695}]}, "PPL": {"count": 190, "bull": 31.1, "bear": 21.1, "neut": 47.8, "avg_ret": 0.126, "samples": [{"date": "2015-09-24", "text": "Price Action Alert $PPL - PPL #stocks #intraday ~ via #AlertTrade", "label": "BULLISH", "followers": 59898}, {"date": "2014-02-07", "text": "19 Stocks Building Superior Long-Term Returns With Higher Dividends http://t.co/9ebAzyKhbj $BMS $DPS $UNP $PPL $CME $AGO $TWX $NU $GAS", "label": "NEUTRAL", "followers": 50689}, {"date": "2015-03-18", "text": "Price Action Alert $PPL - PPL #stocks #intraday ~ via #AlertTrade", "label": "BULLISH", "followers": 44405}]}, "PTR": {"count": 65, "bull": 29.2, "bear": 30.8, "neut": 40.0, "avg_ret": 0.146, "samples": [{"date": "2015-05-11", "text": "How Much Does It Cost To Produce 1 Barrel Of Oil (Chinese Oil Producers - CNOOC, PetroChina... http://t.co/0uF55p5smo $CEO $PTR $SHI", "label": "BEARISH", "followers": 74338}, {"date": "2014-01-29", "text": "$PTR - The Zacks Analyst Blog Highlights: Baidu, SINA, PetroChina, TAL Educat... -&gt; http://t.co/oEk6XuHO0f #stock #stocks #stockaction", "label": "BEARISH", "followers": 18546}, {"date": "2015-04-09", "text": "clayton: PTR 128.34 Petrochina Company Limited $PTR added http://t.co/aH1xbrfukb", "label": "BULLISH", "followers": 12924}]}, "RDS-B": {"count": 3, "bull": 33.0, "bear": 33.3, "neut": 33.7, "avg_ret": -0.266, "samples": [{"date": "2014-10-16", "text": "Top stocks bear trade ideas: $NFLX $LPL $VOD $BHI $RDS-B $SWN $XIV $BX $STO $QLD more http://t.co/8e1w9aBXUB", "label": "BEARISH", "followers": 716}, {"date": "2015-04-10", "text": "watching $RDS-B $BWG $PCI $REM $ED &amp; $ORI today.", "label": "NEUTRAL", "followers": 69}, {"date": "2015-02-25", "text": "$RDS-B.US:  5 Reasons Why You Should Buy Royal Dutch Shell Plc:  http://t.co/IrzryqH1kM", "label": "NEUTRAL", "followers": 51}]}, "REX": {"count": 89, "bull": 40.4, "bear": 44.9, "neut": 14.7, "avg_ret": 0.447, "samples": [{"date": "2016-03-29", "text": "Rex American Resources: Small Profits Are Better Than No Profits In This Operating Environment https://t.co/ibzQrb16IY $REX", "label": "BULLISH", "followers": 84364}, {"date": "2016-03-29", "text": "Rex American Resources: Small Profits Are Better Than No Profits In This Operating Environment https://t.co/ibzQrb16IY $REX", "label": "BULLISH", "followers": 84364}, {"date": "2015-01-20", "text": "Orex #TSXV $REX Closes Non-Brokered Private Placement http://t.co/TU5YDzR2bk #Gold", "label": "NEUTRAL", "followers": 16427}]}, "SLB": {"count": 531, "bull": 26.6, "bear": 27.7, "neut": 45.7, "avg_ret": 0.062, "samples": [{"date": "2014-04-24", "text": "Schlumberger: 3 Different Insiders Have Sold Shares This Month http://t.co/TXkf5Koj65 $SLB", "label": "NEUTRAL", "followers": 55488}, {"date": "2015-01-16", "text": "$SLB #Schlumberger Cuts 9,000 Jobs, Profit Plunges Amid Oil Price Collapse http://t.co/McDQULVSsu", "label": "BULLISH", "followers": 46406}, {"date": "2015-08-31", "text": "More To Come On The Oil M&amp;A Front, Says Morgan Stanley $CAM $HAL $SLB http://t.co/WmakogUSme", "label": "BULLISH", "followers": 45012}]}, "SNP": {"count": 32, "bull": 37.5, "bear": 25.0, "neut": 37.5, "avg_ret": 0.55, "samples": [{"date": "2014-01-22", "text": "Qihoo 360, Sinopec Lead China-Based Stock Gains On Tuesday http://t.co/posVDlhNP9 $QIHU $SNP $XRS http://t.co/Aj4K3m3U9n", "label": "BULLISH", "followers": 50917}, {"date": "2015-04-30", "text": "Sinopec Chairman Fu Chengyu reportedly planning to retire http://t.co/BlPWRYc7UY $SNP", "label": "BEARISH", "followers": 16459}, {"date": "2015-05-18", "text": "AMZN http://t.co/bZFtgUZwH6, Inc. P/E Ratio Click Here -&gt; http://t.co/LPTyQA39NR  Trending $AMZN $IBB $GDX $SNP #AMZN #stockmarket\u2026", "label": "BEARISH", "followers": 13013}]}, "SNY": {"count": 276, "bull": 26.4, "bear": 26.8, "neut": 46.8, "avg_ret": -0.146, "samples": [{"date": "2014-03-08", "text": "RT @FayCortez: So $PFE says \"not us\" on #PCSK9 inhibitors. $REGN CEO Schleifer points out $SNY still buying. http://t.co/JJXxlXkpiG @annaed\u2026", "label": "NEUTRAL", "followers": 77099}, {"date": "2014-10-29", "text": "RT @jimcramer: Has $FB gone from too expensive to too cheap like $GOOGL did--all in one day? Three D printers what's too rich; $BWLD, $SNY \u2026", "label": "BEARISH", "followers": 73364}, {"date": "2015-09-23", "text": "$UNIS - Getting the bum's rush http://t.co/t6T4zzv12S  $AMGN $BDX $BIIB $BIOD $COV $DSKX $GOOG $BMY $JNJ $PG $IMNP $MRK $RTRX $RVP $SNY $PFE", "label": "BULLISH", "followers": 56873}]}, "SO": {"count": 358, "bull": 29.3, "bear": 23.2, "neut": 47.5, "avg_ret": -0.006, "samples": [{"date": "2015-03-16", "text": "Time To Nibble On Southern Company http://t.co/4a7I13xogq $SO", "label": "BULLISH", "followers": 71478}, {"date": "2014-06-24", "text": "Is Southern Company Still A Good Buy? http://t.co/1Ne9pTuGkt $SO", "label": "NEUTRAL", "followers": 58002}, {"date": "2014-12-17", "text": "Southern Power to develop new solar project in #Georgia http://t.co/T7e7OCppIS  #solarenergy $SO http://t.co/oQV3nKF4f2", "label": "BULLISH", "followers": 55658}]}, "SPLP": {"count": 9, "bull": 33.3, "bear": 33.0, "neut": 33.7, "avg_ret": 0.36, "samples": [{"date": "2015-03-26", "text": "#STEEL PARTNERS : Other Events (form 8-K) http://t.co/CgGZ5UYiUS $SPLP", "label": "BULLISH", "followers": 6169}, {"date": "2015-04-28", "text": "Don't Wait Untill 2016 To Realize This POWERFUL Stock Alert Service! $240,000 GAINS! http://t.co/NovWYe2RAx .. $SPH $SPLP $SPN", "label": "BULLISH", "followers": 2790}, {"date": "2015-05-15", "text": "SLIO Shares Click Here -&gt; http://t.co/9o1vw6xMsD  Trending $SLIO $RVARF $STRZ $SPLP #SLIO #tradeideas #pennystocks", "label": "BULLISH", "followers": 348}]}, "SRE": {"count": 131, "bull": 28.2, "bear": 19.1, "neut": 52.7, "avg_ret": 0.067, "samples": [{"date": "2015-05-05", "text": "Sempra Energy (SRE) Q1 2015 Results - Earnings Call Webcast http://t.co/YgWedE7gZH $SRE", "label": "BEARISH", "followers": 74126}, {"date": "2014-03-27", "text": "RT @OptionRunners: Bullish options activity today on $AOL, $BAX, $SBS and $SRE. Bearish activity on $BCR, $EXC and $WU", "label": "NEUTRAL", "followers": 32273}, {"date": "2015-08-03", "text": "Sempra Energy to buy Pemex's stake in natural gas pipeline JV for $1.33B http://t.co/TtUP3LJ0od #premarket $SRE", "label": "BULLISH", "followers": 17780}]}, "T": {"count": 5651, "bull": 22.4, "bear": 17.4, "neut": 60.2, "avg_ret": 0.008, "samples": [{"date": "2015-07-21", "text": "RT @CNBCnow: BREAKING: FCC poised to approve AT&amp;T's $49B acquisition of DirecTV, Dow Jones reports, citing sources. \u2022 $T $DTV", "label": "BEARISH", "followers": 2028508}, {"date": "2014-09-12", "text": "RT @MarketCurrents: iPhone 6 Plus pre-orders sold out, smaller iPhone 6 still shipping on schedule http://t.co/YB88uEMWfO $AAPL $T $VZ $S", "label": "BEARISH", "followers": 1559530}, {"date": "2014-11-07", "text": "AT&amp;T to buy Mexico wireless carrier Iusacell in $2.5 billion deal.  http://t.co/dVY18TRmDM $T", "label": "BULLISH", "followers": 400478}]}, "TM": {"count": 228, "bull": 21.5, "bear": 29.4, "neut": 49.1, "avg_ret": -0.08, "samples": [{"date": "2016-02-02", "text": "BREAKING: Toyota January U.S. sales down 4.7% vs. Edmunds estimate of 3.3% decline. \u2022 $TM", "label": "BEARISH", "followers": 155946}, {"date": "2014-06-04", "text": ".@Toyota's Future Is #Hybrid &amp; #Hydrogen, Not #Electric http://t.co/IaXIddITT0 $TM", "label": "NEUTRAL", "followers": 107269}, {"date": "2015-04-01", "text": "RT @hainsworthtv: BREAKING @BNN: Toyota U.S. sales +4.9% in March, only major automaker reporting gains so far. $TM $$ #auto", "label": "BEARISH", "followers": 30636}]}, "TOT": {"count": 182, "bull": 28.6, "bear": 26.4, "neut": 45.0, "avg_ret": 0.19, "samples": [{"date": "2016-01-14", "text": "Thursday's Top Analyst Upgrades &amp; Downgrades Part 3 $KND $PFE $RTEC $SAVE $TRGP $NGLS $TOT $MTN $VA https://t.co/slqCbbvolF", "label": "BULLISH", "followers": 196631}, {"date": "2015-01-25", "text": "Reviewing Ensco's Recent Industry Presentation http://t.co/elenI6kI46 $NE $RIG $SDRL $TOT $XOM $ESV", "label": "NEUTRAL", "followers": 68578}, {"date": "2016-02-11", "text": "Total beats Q4 expectations on refining strength, cost controls https://t.co/jC2YsE6QRK $TOT #oil #energy", "label": "BEARISH", "followers": 35921}]}, "TSM": {"count": 139, "bull": 28.8, "bear": 27.3, "neut": 43.9, "avg_ret": 0.077, "samples": [{"date": "2015-04-26", "text": "The Half-Million Dollar Income Project http://t.co/g2FDqQPK2V $CVX $EDU $ESV $NE $NLY $PGN $PTAXF $RCS $T $TSM $WMC $ABBV $HCP", "label": "NEUTRAL", "followers": 73560}, {"date": "2015-04-24", "text": "What's Wrong With Qualcomm http://t.co/7NcMHAm45Q $AAPL #APPLE $INTC $SSNLF $TSM $QCOM", "label": "BULLISH", "followers": 73489}, {"date": "2014-03-10", "text": "Apple's iPhone 6 Will Be A Monster http://t.co/bwDRQ7sii4 $IGNMF $TSM $AAPL", "label": "BULLISH", "followers": 52784}]}, "UL": {"count": 99, "bull": 38.4, "bear": 24.2, "neut": 37.4, "avg_ret": 0.291, "samples": [{"date": "2014-01-22", "text": "$UL - Stock Market Today: A Buyout for A-B InBev and a Solid Quarter for Uni... -&gt; http://t.co/Q2f4Cx7Tlj #stock #stocks #stockaction", "label": "BULLISH", "followers": 18554}, {"date": "2014-01-21", "text": "$UL - European stocks rebound on China liquidity boost -&gt; http://t.co/p3xgHNeFnt #stock #stocks #stockaction", "label": "BULLISH", "followers": 18551}, {"date": "2015-04-15", "text": "Procter &amp; Gamble: It Is Time For Some New Blood http://t.co/URtT3KHfKn \u2026 $BRK.A $BRK.B $HENKY $UL $PG", "label": "BULLISH", "followers": 11468}]}, "UN": {"count": 122, "bull": 39.3, "bear": 17.2, "neut": 43.5, "avg_ret": 0.263, "samples": [{"date": "2015-01-15", "text": "\u2600\ufe0f $UN &amp; XOT!K 13!RD$ \ud83d\udc21\ud83c\udf0a\ud83d\udc0d\ud83d\udc26\ud83d\udc24 #INSPIRE$: ( http://t.co/76mTpjG820  ) http://t.co/7arcGBJ4HN \u2026 \ud83c\udf0a\ud83c\udf0a\ud83c\udf0a\ud83c\udf0a\ud83c\udf0a\u2600\ufe0f", "label": "BULLISH", "followers": 36428}, {"date": "2015-04-13", "text": "$U13M!T 2 H!$ ROYAL $UN \ud83d\uddff #GOLDFACE \u2600\ufe0f\ud83d\udc21\ud83c\udf0a\ud83d\udc0d\ud83d\udc26\ud83d\udc24 #INSPIRE$$$:( http://t.co/76mTpiPkDO )  : \ud83c\udf0a\u2600\ufe0f\ud83d\udc80 http://t.co/uM6vFe4ChA", "label": "BEARISH", "followers": 35868}, {"date": "2015-08-03", "text": "52 wk highs today by volume:  $LXRX $FIT $DIS $MDLZ $TMUS $KR $WETF $EXPE $HIG $UN $RAI $RCL $DENN $GIS $TE $NKE $BLDR $TXRH $VRTX $PRE", "label": "BULLISH", "followers": 28836}]}, "UNH": {"count": 635, "bull": 30.1, "bear": 23.8, "neut": 46.1, "avg_ret": 0.174, "samples": [{"date": "2015-01-07", "text": "Options expected to be active @CBOE: $MU $AXP $UNH $SVU $MON $JCP", "label": "BULLISH", "followers": 729897}, {"date": "2016-01-19", "text": "EARNINGS ALERT: Dow component UnitedHealth EPS beats $1.40 vs. $1.38 (est.) $UNH", "label": "BULLISH", "followers": 110879}, {"date": "2015-09-10", "text": "$CELG, $CIEN, $GS, $NFX, $TTPH, $UNH, $WBA Wall Street Analysts Upgrades, Downgrades And Initiations  http://t.co/5krglnaXn2", "label": "BULLISH", "followers": 103121}]}, "UPS": {"count": 370, "bull": 27.8, "bear": 20.5, "neut": 51.7, "avg_ret": -0.005, "samples": [{"date": "2014-06-06", "text": "Big Brown\u2019s new boss: UPS names David Abney as CEO http://t.co/NpSgLLxQhL $UPS", "label": "NEUTRAL", "followers": 1259355}, {"date": "2016-02-02", "text": "United Parcel Service: What Now? https://t.co/95nm04NOMI $UPS", "label": "BULLISH", "followers": 82784}, {"date": "2015-10-23", "text": "RT @RANsquawk: US earnings highlights next week: Tues $AAPL, $PFE, $GILD, $UPS, $TWTR Wed $AMGN, $MDLZ, $WBA Thurs $MA, $SBUX Fri $XOM, $CV\u2026", "label": "NEUTRAL", "followers": 62443}]}, "UTX": {"count": 522, "bull": 23.9, "bear": 26.2, "neut": 49.9, "avg_ret": -0.085, "samples": [{"date": "2014-07-03", "text": "lets be clear--fixed income will do badly.. momentum stocks NO--$CAT, $UTX, $BA, $BAC yes. The critics here are, frankly, pathetic", "label": "NEUTRAL", "followers": 762402}, {"date": "2015-10-20", "text": "Defensive Tuesday For A Stock Market Showered With Hit-Or-Miss Earnings https://t.co/7zk1IZ9Ep6 $DIS $IBM $TRV $UTX $YUM", "label": "BULLISH", "followers": 79996}, {"date": "2016-03-01", "text": "RT @MattMEgan5: Breaking: Honeywell abandons merger efforts with United Technologies due to their 'unwillingness' to enter talks. $UTX -4%,\u2026", "label": "BEARISH", "followers": 54190}]}, "V": {"count": 1376, "bull": 30.8, "bear": 24.8, "neut": 44.4, "avg_ret": 0.157, "samples": [{"date": "2016-01-28", "text": "RT @CNBCnow: EARNINGS ALERT: Visa Q1 EPS $0.69 Adj. vs. $0.68 Est.; Q1 Revs. $3.57B vs. $3.62B Est. \u2022 $V", "label": "BEARISH", "followers": 2236344}, {"date": "2015-02-15", "text": "RT @Cytegic: #Visa, #MasterCard to roll out new #cybersecurity features $V $MA http://t.co/wndxGxj7hK via @WSJ", "label": "NEUTRAL", "followers": 1093575}, {"date": "2014-10-30", "text": "We think this will gap $V http://t.co/BYkKWcGvAQ", "label": "BULLISH", "followers": 140201}]}, "VZ": {"count": 1158, "bull": 23.8, "bear": 20.8, "neut": 55.4, "avg_ret": 0.073, "samples": [{"date": "2014-09-12", "text": "RT @MarketCurrents: iPhone 6 Plus pre-orders sold out, smaller iPhone 6 still shipping on schedule http://t.co/YB88uEMWfO $AAPL $T $VZ $S", "label": "BEARISH", "followers": 1559530}, {"date": "2015-11-14", "text": "Beware, travelers. @Verizon now charges $10 a day for international roaming https://t.co/dPB6rN8VGw $VZ https://t.co/4lHWSEhwDN", "label": "NEUTRAL", "followers": 1145070}, {"date": "2016-03-09", "text": "More Dogs of the Dow Are Breaking Out With Upside $XOM $PG $VZ $WMT https://t.co/oK4KjYD9ZO", "label": "NEUTRAL", "followers": 196937}]}, "WFC": {"count": 1076, "bull": 28.2, "bear": 26.4, "neut": 45.4, "avg_ret": 0.013, "samples": [{"date": "2015-10-15", "text": "Earnings season picks up pace as results for well-tracked names come in: $BAC, $WFC, $NFLX http://t.co/CyYIV5rArI http://t.co/tP74EeUGPf", "label": "BULLISH", "followers": 726406}, {"date": "2016-03-28", "text": "WATCH: Buffett's Wells Fargo stake nears 10% level requiring Fed review https://t.co/EKQUkJBEsC $BRKA $WFC https://t.co/Ur1cy0gKdp", "label": "NEUTRAL", "followers": 567754}, {"date": "2014-10-14", "text": "10/10: Earnings could change everything. Citi, JP Morgan and Wells Fargo all report earnings Tuesday -&gt; http://t.co/VL1FPp9Z1T $C $JPM $W", "label": "BEARISH", "followers": 379653}]}, "WMT": {"count": 1761, "bull": 22.0, "bear": 31.3, "neut": 46.7, "avg_ret": -0.621, "samples": [{"date": "2015-03-04", "text": "Google and Wal-Mart part ways over local shopping ads: http://t.co/sXg0oeSQEk $GOOG $WMT http://t.co/i3jK6FpoYo", "label": "BEARISH", "followers": 5936666}, {"date": "2014-02-01", "text": "Will @Walmart's new CEO, Doug McMillon, listen to over 430,000 signers of this petition and #RehireKyle?  http://t.co/vsoG7wAOEd $WMT", "label": "NEUTRAL", "followers": 745240}, {"date": "2015-05-17", "text": "Earnings Week of 5/18 \u2013 5/22 http://t.co/VFIWsNTh6K $HD and $WMT kick things off Tuesday before the open", "label": "NEUTRAL", "followers": 729003}]}, "XOM": {"count": 1903, "bull": 24.5, "bear": 28.4, "neut": 47.1, "avg_ret": -0.073, "samples": [{"date": "2014-12-03", "text": "RT @MattMEgan5: $40 #oil doesn't scare #BigOil companies like #ExxonMobil &amp; @Chevron. Here's why: http://t.co/ulzvdo4Z60 $CVX $XOM http:", "label": "BULLISH", "followers": 872172}, {"date": "2014-02-10", "text": "Google is now worth more than Exxon Mobil. (But Apple is still worth the most.)  http://t.co/pVYXAyokbS $GOOG $XOM $AAPL", "label": "BEARISH", "followers": 658697}, {"date": "2016-03-23", "text": "The most followed energy sector ETF has been in a downtrend for 400+ days. This chart: https://t.co/2f5Ua5tnNY  $XLE $CVX $XOM", "label": "NEUTRAL", "followers": 501152}]}};
+
+    const EXTRA_MARKETS = {
+      NVDA: { price: 138.40, series: [128, 130, 129, 132, 131, 134, 133, 136, 135, 138.4], bull: 68.4, bear: 19.2, neut: 12.4, count: 1420, samples: [{ date: "2026-11-26", text: "$NVDA data center backlog expanding faster than sell-side estimates.", label: "BULLISH", followers: 284000 }] },
+      TSLA: { price: 342.15, series: [315, 325, 338, 349, 355, 352, 348, 345, 343, 342.15], bull: 96.2, bear: 2.8, neut: 1.0, count: 1980, samples: [{ date: "2026-11-27", text: "$TSLA retail euphoria reading hit 96.2% — contrarian sell alert active.", label: "BEARISH", followers: 412000 }] }
     };
 
-    const sampleTweets = [
-      { plat: "Twitter/X", user: "@QuantFlow", text: "$NVDA data center demand surging ahead of consensus; institutional flow heavily skewed bullish.", sent: "BULLISH +0.89", color: "text-emerald-400 border-emerald-700/40" },
-      { plat: "Reddit", user: "u/wsb_alpha", text: "$TSLA retail euphoria hits 96% extreme greed reading — historical contrarian top indicator active.", sent: "CONTRARIAN SELL", color: "text-rose-400 border-rose-700/40" },
-      { plat: "StockTwits", user: "@MomentumPro", text: "$AAPL breaking above 20D VWAP on 2.4x relative social volume spike.", sent: "BULLISH +0.62", color: "text-emerald-400 border-emerald-700/40" },
-      { plat: "Discord", user: "DeskSignals", text: "$MSFT enterprise AI guidance lift detected across earnings transcript + FinBERT NLP.", sent: "BULLISH +0.74", color: "text-emerald-400 border-emerald-700/40" },
-      { plat: "Telegram", user: "CryptoAlpha", text: "$BTC funding rates stabilizing while whale wallet social mentions climb +180%.", sent: "BULLISH +0.81", color: "text-emerald-400 border-emerald-700/40" }
-    ];
+    let currentSym = 'GOOG';
+    let lastChartPoints = [];
+    let tooltipPrimed = false;
 
-    let currentSym = 'NVDA';
+    function getTickerModel(sym) {
+      if (EXTRA_MARKETS[sym]) return EXTRA_MARKETS[sym];
+      const sn = STOCKNET_CORPUS[sym] || STOCKNET_CORPUS['AAPL'];
+      // Deterministic clean price curve seeded from ticker char codes + avg_ret
+      const seed = sym.split('').reduce((a, c) => a + c.charCodeAt(0), 0);
+      const base = 90 + (seed % 180);
+      const drift = sn.avg_ret > 0 ? 1.006 : 0.996;
+      const series = Array.from({ length: 10 }, (_, i) => {
+        const noise = Math.sin(seed + i * 1.15) * (base * 0.015);
+        return Number((base * Math.pow(drift, i) + noise).toFixed(2));
+      });
+      return {
+        price: series[series.length - 1],
+        series,
+        bull: sn.bull,
+        bear: sn.bear,
+        neut: sn.neut,
+        count: sn.count,
+        samples: sn.samples
+      };
+    }
 
-    function renderFeed() {
-      const el = document.getElementById('socialFeed');
-      el.innerHTML = sampleTweets.map(t => `
-        <div class="bg-slate-950/90 border ${t.color} rounded-lg p-2.5">
-          <div class="flex justify-between items-center mb-1">
-            <span class="font-bold text-slate-200">${t.user} <span class="text-[10px] text-slate-500">(${t.plat})</span></span>
-            <span class="text-[10px] font-mono font-bold ${t.color.split(' ')[0]}">${t.sent}</span>
-          </div>
-          <p class="text-slate-400 text-[11px] leading-snug">${t.text}</p>
-        </div>
-      `).join('');
+    function selectTicker(sym) {
+      currentSym = sym;
+      const d = getTickerModel(sym);
+
+      // Subtle blur crossfade mask while values update
+      const blurTargets = document.querySelectorAll('.metric-value');
+      blurTargets.forEach(el => el.classList.add('is-updating'));
+
+      setTimeout(() => {
+        const netSent = ((d.bull - d.bear) / 100);
+        const alphaVal = (netSent * 1.35 + (d.bull > 90 ? -0.8 : 0.22));
+        const signalTag = d.bull > 90 ? 'CONTRARIAN SELL' : (alphaVal > 0.25 ? 'STRONG BUY' : (alphaVal > 0 ? 'BUY' : 'NEUTRAL'));
+
+        document.getElementById('activeTicker').innerText = sym;
+        document.getElementById('activePrice').innerText = `$${d.price.toFixed(2)}`;
+        document.getElementById('alphaBadge').innerText = `ALPHA ${alphaVal >= 0 ? '+' : ''}${alphaVal.toFixed(2)} (${signalTag})`;
+        document.getElementById('tickerTweetCount').innerText = `${d.count.toLocaleString()} StockNet Tweets`;
+
+        // GPU scaleX transitions (zero layout thrash)
+        document.getElementById('probBull').innerText = `${d.bull.toFixed(1)}%`;
+        document.getElementById('barBull').style.transform = `scaleX(${Math.max(0.02, d.bull / 100)})`;
+        document.getElementById('probBear').innerText = `${d.bear.toFixed(1)}%`;
+        document.getElementById('barBear').style.transform = `scaleX(${Math.max(0.02, d.bear / 100)})`;
+        document.getElementById('probNeut').innerText = `${d.neut.toFixed(1)}%`;
+        document.getElementById('barNeut').style.transform = `scaleX(${Math.max(0.02, d.neut / 100)})`;
+
+        document.getElementById('fSent').innerText = `${netSent >= 0 ? '+' : ''}${netSent.toFixed(2)}`;
+        document.getElementById('fVol').innerText = `+${(0.35 + (d.count % 50) / 100).toFixed(2)}`;
+        document.getElementById('fMom').innerText = `${alphaVal >= 0 ? '+' : ''}${(alphaVal * 0.65).toFixed(2)}`;
+        document.getElementById('fInf').innerText = `+${(0.50 + (d.bull % 35) / 100).toFixed(2)}`;
+        document.getElementById('fTotal').innerText = `${alphaVal >= 0 ? '+' : ''}${alphaVal.toFixed(3)}`;
+
+        // Update tweets feed with real StockNet corpus samples
+        const feed = document.getElementById('socialFeed');
+        feed.innerHTML = d.samples.map(s => {
+          const col = s.label === 'BULLISH' ? 'text-emerald-400 border-emerald-500/25' : (s.label === 'BEARISH' ? 'text-rose-400 border-rose-500/25' : 'text-slate-300 border-white/10');
+          return `
+            <div class="tweet-card bg-slate-950/75 border ${col} rounded-lg p-2.5">
+              <div class="flex justify-between items-center mb-1 font-mono text-[10px]">
+                <span class="text-slate-400">$${sym} · ${s.date}</span>
+                <span class="font-semibold ${col.split(' ')[0]}">${s.label}</span>
+              </div>
+              <p class="text-slate-200 text-[11px] leading-snug">${s.text}</p>
+              <div class="text-[10px] font-mono text-slate-500 mt-1.5">Reach: ${s.followers.toLocaleString()} followers</div>
+            </div>
+          `;
+        }).join('');
+
+        // Highlight quick pill if present
+        document.querySelectorAll('.ticker-btn').forEach(btn => {
+          if (btn.innerText.trim() === sym) {
+            btn.className = "ticker-btn btn-tactile px-2.5 py-1 rounded-md bg-cyan-500/20 text-cyan-300 border border-cyan-400/40 font-semibold";
+          } else {
+            btn.className = "ticker-btn btn-tactile px-2.5 py-1 rounded-md bg-slate-800/80 text-slate-300 border border-transparent";
+          }
+        });
+
+        drawChart(sym);
+        blurTargets.forEach(el => el.classList.remove('is-updating'));
+      }, 90);
+
+      // Close directory popover if open
+      document.getElementById('tickerPopover').setAttribute('data-open', 'false');
     }
 
     function drawChart(sym) {
       const canvas = document.getElementById('alphaCanvas');
       const ctx = canvas.getContext('2d');
-      canvas.width = canvas.offsetWidth;
-      canvas.height = canvas.offsetHeight;
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      ctx.scale(dpr, dpr);
 
-      const data = tickersData[sym].series;
-      const min = Math.min(...data) * 0.99;
-      const max = Math.max(...data) * 1.01;
-      const pad = 30;
-      const w = canvas.width - pad * 2;
-      const h = canvas.height - pad * 2;
+      const width = rect.width;
+      const height = rect.height;
+      ctx.clearRect(0, 0, width, height);
 
-      // Grid lines
-      ctx.strokeStyle = 'rgba(51, 65, 85, 0.35)';
+      const data = getTickerModel(sym).series;
+      const min = Math.min(...data) * 0.985;
+      const max = Math.max(...data) * 1.015;
+      const pad = 28;
+      const w = width - pad * 2;
+      const h = height - pad * 2;
+
+      // Subtle hairline grid
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
       ctx.lineWidth = 1;
       for (let i = 0; i <= 4; i++) {
-        let y = pad + (h / 4) * i;
-        ctx.beginPath(); ctx.moveTo(pad, y); ctx.lineTo(canvas.width - pad, y); ctx.stroke();
+        const y = pad + (h / 4) * i;
+        ctx.beginPath(); ctx.moveTo(pad, y); ctx.lineTo(width - pad, y); ctx.stroke();
       }
 
-      // Draw Candlesticks
       const step = w / (data.length - 1);
+      lastChartPoints = [];
+
       data.forEach((val, idx) => {
         const x = pad + idx * step;
         const y = pad + h - ((val - min) / (max - min)) * h;
-        const prev = idx > 0 ? data[idx - 1] : val * 0.995;
+        const prev = idx > 0 ? data[idx - 1] : val * 0.996;
         const py = pad + h - ((prev - min) / (max - min)) * h;
         const isUp = val >= prev;
 
         ctx.strokeStyle = isUp ? '#10b981' : '#f43f5e';
         ctx.fillStyle = isUp ? '#10b981' : '#f43f5e';
-        ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.moveTo(x, Math.min(y, py) - 10); ctx.lineTo(x, Math.max(y, py) + 10); ctx.stroke();
-        ctx.fillRect(x - 8, Math.min(y, py), 16, Math.max(4, Math.abs(y - py)));
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(x, Math.min(y, py) - 8); ctx.lineTo(x, Math.max(y, py) + 8); ctx.stroke();
+        ctx.fillRect(x - 7, Math.min(y, py), 14, Math.max(4, Math.abs(y - py)));
+
+        const alphaPt = Math.sin(idx * 0.85) * 0.45 + 0.35;
+        lastChartPoints.push({ x, y, price: val, alpha: alphaPt, idx });
       });
 
-      // Draw Cyan Sentiment Alpha Overlay Curve
-      ctx.strokeStyle = '#00f0ff';
-      ctx.lineWidth = 2.5;
-      ctx.shadowColor = '#00f0ff';
-      ctx.shadowBlur = 10;
+      // Crisp Cyan Alpha Overlay
+      ctx.strokeStyle = '#22d3ee';
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      data.forEach((val, idx) => {
-        const x = pad + idx * step;
-        const offset = Math.sin(idx * 0.9) * 18;
-        const y = pad + h - ((val - min) / (max - min)) * h - offset;
-        if (idx === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
+      lastChartPoints.forEach((pt, idx) => {
+        const offset = pt.alpha * 22;
+        const ay = pt.y - offset;
+        if (idx === 0) ctx.moveTo(pt.x, ay);
+        else ctx.lineTo(pt.x, ay);
       });
       ctx.stroke();
-      ctx.shadowBlur = 0;
     }
 
-    function selectTicker(sym) {
-      currentSym = sym;
-      const d = tickersData[sym];
-      document.getElementById('activeTicker').innerText = sym;
-      document.getElementById('activePrice').innerText = sym === 'BTC' ? `$${d.price.toLocaleString()}` : `$${d.price.toFixed(2)}`;
-      document.getElementById('alphaBadge').innerText = `ALPHA SCORE: ${d.alpha}`;
+    // Instant-swap Tooltip Behavior after initial hover
+    const canvasEl = document.getElementById('alphaCanvas');
+    const tooltipEl = document.getElementById('chartTooltip');
 
-      document.getElementById('probBull').innerText = `${d.bull}%`;
-      document.getElementById('barBull').style.width = `${d.bull}%`;
-      document.getElementById('probBear').innerText = `${d.bear}%`;
-      document.getElementById('barBear').style.width = `${d.bear}%`;
-      document.getElementById('probNeut').innerText = `${d.neut}%`;
-      document.getElementById('barNeut').style.width = `${d.neut}%`;
+    canvasEl.addEventListener('mousemove', (e) => {
+      if (!lastChartPoints.length) return;
+      const rect = canvasEl.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
 
-      document.getElementById('fSent').innerText = d.sent;
-      document.getElementById('fVol').innerText = d.vol;
-      document.getElementById('fMom').innerText = d.mom;
-      document.getElementById('fInf').innerText = d.inf;
-      document.getElementById('fTotal').innerText = d.total;
+      let closest = lastChartPoints[0];
+      let minDist = Infinity;
+      for (const pt of lastChartPoints) {
+        const d = Math.abs(pt.x - mx);
+        if (d < minDist) { minDist = d; closest = pt; }
+      }
 
-      document.querySelectorAll('.ticker-btn').forEach(btn => {
-        if (btn.innerText === sym) {
-          btn.className = "ticker-btn px-2.5 py-1 rounded bg-cyan-600 text-white font-semibold";
-        } else {
-          btn.className = "ticker-btn px-2.5 py-1 rounded bg-slate-800 text-slate-300 hover:bg-slate-700";
-        }
-      });
-      drawChart(sym);
+      document.getElementById('ttBar').innerText = `${currentSym} · Session #${closest.idx + 1}`;
+      document.getElementById('ttPrice').innerText = `$${closest.price.toFixed(2)}`;
+      document.getElementById('ttAlpha').innerText = `Alpha: ${closest.alpha >= 0 ? '+' : ''}${closest.alpha.toFixed(2)}`;
+
+      const leftPos = Math.min(rect.width - 130, Math.max(12, closest.x + 12));
+      const topPos = Math.max(12, closest.y - 48);
+      tooltipEl.style.left = `${leftPos}px`;
+      tooltipEl.style.top = `${topPos}px`;
+
+      if (tooltipPrimed) {
+        tooltipEl.setAttribute('data-instant', 'true');
+      } else {
+        tooltipEl.setAttribute('data-instant', 'false');
+        tooltipPrimed = true;
+      }
+      tooltipEl.setAttribute('data-visible', 'true');
+    });
+
+    canvasEl.addEventListener('mouseleave', () => {
+      tooltipEl.setAttribute('data-visible', 'false');
+      tooltipPrimed = false;
+    });
+
+    // Directory Popover for all 87 StockNet tickers
+    function toggleDirectoryPopover() {
+      const pop = document.getElementById('tickerPopover');
+      const isOpen = pop.getAttribute('data-open') === 'true';
+      pop.setAttribute('data-open', (!isOpen).toString());
+      if (!isOpen) {
+        filterDirectory(document.getElementById('tickerSearch').value);
+        setTimeout(() => document.getElementById('tickerSearch').focus(), 40);
+      }
+    }
+
+    function filterDirectory(query) {
+      const list = document.getElementById('directoryList');
+      const q = (query || '').trim().toUpperCase();
+      const allSyms = Object.keys(STOCKNET_CORPUS);
+      const filtered = q ? allSyms.filter(s => s.includes(q)) : allSyms;
+
+      list.innerHTML = filtered.slice(0, 40).map(s => {
+        const info = STOCKNET_CORPUS[s];
+        return `
+          <button onclick="selectTicker('${s}')" class="btn-tactile w-full flex justify-between items-center px-2.5 py-1.5 rounded-md bg-slate-900/60 hover:bg-slate-800 text-xs font-mono text-left">
+            <span class="font-semibold text-white">$${s}</span>
+            <span class="text-[10px] text-slate-400 tabular">${info.count.toLocaleString()} tweets · <span class="text-emerald-400">${info.bull}%↑</span></span>
+          </button>
+        `;
+      }).join('');
     }
 
     function calcKelly() {
@@ -325,8 +667,7 @@
       document.getElementById('kWinVal').innerText = `${(p * 100).toFixed(0)}%`;
       document.getElementById('kRatioVal').innerText = `${b.toFixed(1)} : 1`;
 
-      const q = 1 - p;
-      const fullKelly = Math.max(0, (p * b - q) / b);
+      const fullKelly = Math.max(0, (p * b - (1 - p)) / b);
       const safeKelly = Math.min(0.25, fullKelly * 0.5);
       const equity = 161086.29;
       document.getElementById('kFull').innerText = `${(fullKelly * 100).toFixed(1)}%`;
@@ -336,25 +677,57 @@
 
     function submitChallenge(choice) {
       const fb = document.getElementById('challengeFeedback');
-      fb.classList.remove('hidden');
+      fb.setAttribute('data-visible', 'true');
       if (choice === 'BUY') {
-        fb.className = "mt-2.5 text-xs font-mono text-emerald-400";
-        fb.innerText = "✅ CORRECT (+250 XP): Institutional accumulation during retail price dips is a textbook Bullish Sentiment Divergence setup!";
+        fb.className = "feedback-box text-xs font-mono rounded-lg px-3 py-2 border border-emerald-500/40 bg-emerald-950/50 text-emerald-300";
+        fb.innerText = "✓ CORRECT (+250 XP): Institutional accumulation during retail dip confirmed.";
         document.getElementById('gamePoints').innerText = "1,500 XP";
       } else {
-        fb.className = "mt-2.5 text-xs font-mono text-rose-400";
-        fb.innerText = "❌ MISSED DIVERGENCE: Sentiment is surging (+0.86) while price dipped — this represents accumulation, not distribution.";
+        fb.className = "feedback-box text-xs font-mono rounded-lg px-3 py-2 border border-rose-500/40 bg-rose-950/50 text-rose-300";
+        fb.innerText = "× MISSED DIVERGENCE: Surging polarity (+0.86) on price dip signals accumulation.";
       }
+    }
+
+    // Sonner-style Interruptible Toast System (replaces blocking alert())
+    function showToast(title, subtitle) {
+      const viewport = document.getElementById('toast-viewport');
+      const toast = document.createElement('div');
+      toast.className = 'sonner-toast';
+      toast.innerHTML = `
+        <div class="flex justify-between items-start gap-2">
+          <div>
+            <div class="text-xs font-semibold text-white">${title}</div>
+            <div class="text-[11px] font-mono text-slate-300 mt-0.5">${subtitle}</div>
+          </div>
+          <span class="text-[10px] font-mono text-emerald-400">SIMULATED</span>
+        </div>
+      `;
+      viewport.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => toast.setAttribute('data-mounted', 'true'));
+      });
+
+      let timer = null;
+      const dismiss = () => {
+        toast.setAttribute('data-removing', 'true');
+        setTimeout(() => toast.remove(), 220);
+      };
+
+      const startTimer = () => { timer = setTimeout(dismiss, 4000); };
+      toast.addEventListener('mouseenter', () => clearTimeout(timer));
+      toast.addEventListener('mouseleave', startTimer);
+      toast.addEventListener('click', dismiss);
+      startTimer();
     }
 
     function executePaperTrade() {
       const amt = document.getElementById('kDollar').innerText;
-      alert(`[PAPER ORDER ROUTED]\nTicker: ${currentSym}\nSize (Kelly): ${amt}\nTrailing Stop: -2.25%\nExecution Engine: Alpaca Mock Router`);
+      showToast(`Paper Order Routed: $${currentSym}`, `Kelly Size: ${amt} · Stop: -2.25% · Broker: Alpaca Mock`);
     }
 
     window.addEventListener('resize', () => drawChart(currentSym));
-    renderFeed();
-    selectTicker('NVDA');
+    selectTicker('GOOG');
     calcKelly();
   </script>
 </body>
