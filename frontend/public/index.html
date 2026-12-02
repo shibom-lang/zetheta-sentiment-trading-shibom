@@ -319,23 +319,23 @@
             </span>
           </div>
 
-          <!-- Quick Tickers + Origin-Aware All 87 StockNet Popover Trigger -->
+          <!-- Quick Tickers + Origin-Aware All 87 StockNet + Crypto Popover Trigger -->
           <div class="flex items-center gap-1 text-[11px] font-mono relative">
-            <button onclick="selectTicker('GOOG')" class="ticker-btn btn-tactile px-2.5 py-1 rounded-md bg-cyan-500/20 text-cyan-300 border border-cyan-400/40 font-semibold">GOOG</button>
-            <button onclick="selectTicker('AAPL')" class="ticker-btn btn-tactile px-2.5 py-1 rounded-md bg-slate-800/80 text-slate-300 border border-transparent">AAPL</button>
-            <button onclick="selectTicker('AMZN')" class="ticker-btn btn-tactile px-2.5 py-1 rounded-md bg-slate-800/80 text-slate-300 border border-transparent">AMZN</button>
-            <button onclick="selectTicker('NVDA')" class="ticker-btn btn-tactile px-2.5 py-1 rounded-md bg-slate-800/80 text-slate-300 border border-transparent">NVDA</button>
-            <button onclick="selectTicker('TSLA')" class="ticker-btn btn-tactile px-2.5 py-1 rounded-md bg-slate-800/80 text-slate-300 border border-transparent">TSLA</button>
-            <button onclick="selectTicker('MSFT')" class="ticker-btn btn-tactile px-2.5 py-1 rounded-md bg-slate-800/80 text-slate-300 border border-transparent">MSFT</button>
+            <button onclick="selectTicker('GOOG')" class="ticker-btn btn-tactile px-2 py-1 rounded-md bg-cyan-500/20 text-cyan-300 border border-cyan-400/40 font-semibold">GOOG</button>
+            <button onclick="selectTicker('AAPL')" class="ticker-btn btn-tactile px-2 py-1 rounded-md bg-slate-800/80 text-slate-300 border border-transparent">AAPL</button>
+            <button onclick="selectTicker('AMZN')" class="ticker-btn btn-tactile px-2 py-1 rounded-md bg-slate-800/80 text-slate-300 border border-transparent">AMZN</button>
+            <button onclick="selectTicker('NVDA')" class="ticker-btn btn-tactile px-2 py-1 rounded-md bg-slate-800/80 text-slate-300 border border-transparent">NVDA</button>
+            <button onclick="selectTicker('TSLA')" class="ticker-btn btn-tactile px-2 py-1 rounded-md bg-slate-800/80 text-slate-300 border border-transparent">TSLA</button>
+            <button onclick="selectTicker('BTC')" class="ticker-btn btn-tactile px-2 py-1 rounded-md bg-slate-800/80 text-slate-300 border border-transparent">BTC</button>
 
-            <button id="allTickersBtn" onclick="toggleDirectoryPopover()" class="btn-tactile px-2.5 py-1 rounded-md bg-slate-900 border border-white/15 text-slate-200 flex items-center gap-1">
-              <span>All 87</span>
+            <button id="allTickersBtn" onclick="toggleDirectoryPopover()" class="btn-tactile px-2 py-1 rounded-md bg-slate-900 border border-white/15 text-slate-200 flex items-center gap-1">
+              <span>All 90</span>
               <svg class="w-3 h-3 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
             </button>
 
             <!-- Origin-Aware Directory Popover -->
             <div id="tickerPopover" data-open="false" class="popover-panel absolute right-0 top-9 w-72 bg-[#0d1322] border border-white/15 rounded-xl shadow-2xl p-3 z-40">
-              <input id="tickerSearch" type="text" placeholder="Search 87 StockNet tickers (WMT, UPS, FB...)" oninput="filterDirectory(this.value)"
+              <input id="tickerSearch" type="text" placeholder="Search 90 tickers (BTC, MSFT, WMT, FB...)" oninput="filterDirectory(this.value)"
                      class="w-full bg-slate-950 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400/50 mb-2 font-mono">
               <div id="directoryList" class="max-h-56 overflow-y-auto space-y-1 pr-1"></div>
             </div>
@@ -439,8 +439,11 @@
 
     const EXTRA_MARKETS = {
       NVDA: { price: 138.40, series: [128, 130, 129, 132, 131, 134, 133, 136, 135, 138.4], bull: 68.4, bear: 19.2, neut: 12.4, count: 1420, samples: [{ date: "2026-11-26", text: "$NVDA data center backlog expanding faster than sell-side estimates.", label: "BULLISH", followers: 284000 }] },
-      TSLA: { price: 342.15, series: [315, 325, 338, 349, 355, 352, 348, 345, 343, 342.15], bull: 96.2, bear: 2.8, neut: 1.0, count: 1980, samples: [{ date: "2026-11-27", text: "$TSLA retail euphoria reading hit 96.2% — contrarian sell alert active.", label: "BEARISH", followers: 412000 }] }
+      TSLA: { price: 342.15, series: [315, 325, 338, 349, 355, 352, 348, 345, 343, 342.15], bull: 96.2, bear: 2.8, neut: 1.0, count: 1980, samples: [{ date: "2026-11-27", text: "$TSLA retail euphoria reading hit 96.2% — contrarian sell alert active.", label: "BEARISH", followers: 412000 }] },
+      BTC:  { price: 96450.00, series: [88000, 89500, 91000, 90200, 92400, 93800, 94100, 95000, 95800, 96450], bull: 72.1, bear: 15.4, neut: 12.5, count: 3150, samples: [{ date: "2026-11-27", text: "$BTC funding rates stabilizing while whale wallet social mentions climb +180%.", label: "BULLISH", followers: 528000 }] }
     };
+
+    const ALL_ASSETS = { ...STOCKNET_CORPUS, ...EXTRA_MARKETS };
 
     let currentSym = 'GOOG';
     let lastChartPoints = [];
@@ -482,9 +485,9 @@
         const signalTag = d.bull > 90 ? 'CONTRARIAN SELL' : (alphaVal > 0.25 ? 'STRONG BUY' : (alphaVal > 0 ? 'BUY' : 'NEUTRAL'));
 
         document.getElementById('activeTicker').innerText = sym;
-        document.getElementById('activePrice').innerText = `$${d.price.toFixed(2)}`;
+        document.getElementById('activePrice').innerText = `$${d.price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
         document.getElementById('alphaBadge').innerText = `ALPHA ${alphaVal >= 0 ? '+' : ''}${alphaVal.toFixed(2)} (${signalTag})`;
-        document.getElementById('tickerTweetCount').innerText = `${d.count.toLocaleString()} StockNet Tweets`;
+        document.getElementById('tickerTweetCount').innerText = `${d.count.toLocaleString()} ${EXTRA_MARKETS[sym] ? 'Stream' : 'StockNet'} Tweets`;
 
         // GPU scaleX transitions (zero layout thrash)
         document.getElementById('probBull').innerText = `${d.bull.toFixed(1)}%`;
@@ -519,9 +522,9 @@
         // Highlight quick pill if present
         document.querySelectorAll('.ticker-btn').forEach(btn => {
           if (btn.innerText.trim() === sym) {
-            btn.className = "ticker-btn btn-tactile px-2.5 py-1 rounded-md bg-cyan-500/20 text-cyan-300 border border-cyan-400/40 font-semibold";
+            btn.className = "ticker-btn btn-tactile px-2 py-1 rounded-md bg-cyan-500/20 text-cyan-300 border border-cyan-400/40 font-semibold";
           } else {
-            btn.className = "ticker-btn btn-tactile px-2.5 py-1 rounded-md bg-slate-800/80 text-slate-300 border border-transparent";
+            btn.className = "ticker-btn btn-tactile px-2 py-1 rounded-md bg-slate-800/80 text-slate-300 border border-transparent";
           }
         });
 
@@ -611,7 +614,7 @@
       }
 
       document.getElementById('ttBar').innerText = `${currentSym} · Session #${closest.idx + 1}`;
-      document.getElementById('ttPrice').innerText = `$${closest.price.toFixed(2)}`;
+      document.getElementById('ttPrice').innerText = `$${closest.price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
       document.getElementById('ttAlpha').innerText = `Alpha: ${closest.alpha >= 0 ? '+' : ''}${closest.alpha.toFixed(2)}`;
 
       const leftPos = Math.min(rect.width - 130, Math.max(12, closest.x + 12));
@@ -647,11 +650,11 @@
     function filterDirectory(query) {
       const list = document.getElementById('directoryList');
       const q = (query || '').trim().toUpperCase();
-      const allSyms = Object.keys(STOCKNET_CORPUS);
+      const allSyms = Object.keys(ALL_ASSETS).sort();
       const filtered = q ? allSyms.filter(s => s.includes(q)) : allSyms;
 
       list.innerHTML = filtered.slice(0, 40).map(s => {
-        const info = STOCKNET_CORPUS[s];
+        const info = ALL_ASSETS[s];
         return `
           <button onclick="selectTicker('${s}')" class="btn-tactile w-full flex justify-between items-center px-2.5 py-1.5 rounded-md bg-slate-900/60 hover:bg-slate-800 text-xs font-mono text-left">
             <span class="font-semibold text-white">$${s}</span>
