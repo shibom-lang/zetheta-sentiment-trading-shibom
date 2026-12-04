@@ -1,0 +1,14 @@
+{
+  "hyperparameters": {
+    "base_model": "ProsusAI/finbert",
+    "learning_rate": 2e-05,
+    "batch_size": 32,
+    "num_epochs": 4,
+    "warmup_ratio": 0.1,
+    "weight_decay": 0.01,
+    "max_seq_length": 512,
+    "optimizer": "AdamW"
+  },
+  "dataset_rows": 119844,
+  "tickers_covered": 87
+}
