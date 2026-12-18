@@ -11,7 +11,7 @@
 
 ## 1. System Architecture Diagram
 
-![ZeTheta System Architecture](docs/architecture_diagram.jpg)
+![ZeTheta System Architecture](docs/architecture_diagram.png)
 
 ```mermaid
 flowchart LR
