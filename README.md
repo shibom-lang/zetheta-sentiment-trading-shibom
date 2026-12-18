@@ -11,6 +11,8 @@
 
 ## 1. System Architecture Diagram
 
+![ZeTheta System Architecture](docs/architecture_diagram.jpg)
+
 ```mermaid
 flowchart LR
     subgraph Ingestion ["1. Multi-Platform Ingestion"]
