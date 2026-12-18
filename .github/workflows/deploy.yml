@@ -8,7 +8,7 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
-      - name: Build Docker containers
+      - uses: actions/checkout@v4
+      - name: Build Backend Docker Image
         run: |
-          docker compose build
+          docker build -f infrastructure/docker/Dockerfile.backend -t zetheta-sentiment-api:latest .
