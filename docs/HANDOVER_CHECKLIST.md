@@ -9,7 +9,7 @@
 ### Handover Verification Checklist
 
 #### 1. Repository & Access Verification
-- [x] Official Submission Repository configured as **PRIVATE** on GitHub ([`shibom-lang/zetheta-sentiment-trading-platform`](https://github.com/shibom-lang/zetheta-sentiment-trading-platform)).
+- [x] Official Submission Repository configured as **PRIVATE** on GitHub ([`ZethetaInternOrg/452520b-shibom-lang`](https://github.com/ZethetaInternOrg/452520b-shibom-lang)) alongside staging mirror ([`shibom-lang/zetheta-sentiment-trading-platform`](https://github.com/shibom-lang/zetheta-sentiment-trading-platform)).
 - [x] `@ZethetaIntern` configured as authorized collaborator.
 - [x] Strict confidentiality notices embedded in [`README.md`](../README.md) and code headers.
 - [x] Unrelated Project 1 assets decoupled into separate repository; Project 2 remains clean and self-contained.
